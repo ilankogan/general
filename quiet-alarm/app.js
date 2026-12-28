@@ -119,7 +119,7 @@ const levels = () => {
 };
 
 /* ---------- drawings ---------- */
-const I = { back: 'M9 5l7 7-7 7', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500a4.500 4.500 0 0 0-4.500 4.500', bag: 'M6 9h12l1 12H5zM9 9V6a3 3 0 0 1 6 0v3', star: 'M12 2l3 7 7 .6-5.300 4.700 1.600 7.200L12 17.700 5.700 21.500l1.600-7.200L2 9.600 9 9z', ok: 'M4 13l5 5L20 6', x: 'M6 6l12 12M18 6L6 18' };
+const I = { pen: 'M4 20l1-5L16 4l4 4L9 19z', back: 'M9 5l7 7-7 7', coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.500a4.500 4.500 0 0 0-4.500 4.500', bag: 'M6 9h12l1 12H5zM9 9V6a3 3 0 0 1 6 0v3', star: 'M12 2l3 7 7 .6-5.300 4.700 1.600 7.200L12 17.700 5.700 21.500l1.600-7.200L2 9.600 9 9z', ok: 'M4 13l5 5L20 6', x: 'M6 6l12 12M18 6L6 18' };
 const ic = (k, f) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${f ? 'style="fill:currentColor"' : ''}><path d="${I[k]}"/></svg>`;
 const K = '#2b3a55';
 // Clothes from the shop, drawn on the same 100x100 body.
@@ -181,26 +181,28 @@ const plan = () => {
 
 /* ---------- screens ---------- */
 let scr = 'home', picked = null, wk = 0;
-const head = (t, to = 'bag') => `<header><button class="rnd" data-a="to:${to}" aria-label="חזרה">${ic('back')}</button><h1 tabindex="-1">${t}</h1><button class="pill" data-a="to:shop" aria-label="החנות, ${coins()} מטבעות">${coin(coins())}</button></header>`;
+// The named character goes with the child to every screen: big at home, beside a short line elsewhere, small at the top of an exercise.
+const mate = l => `<button class="mate" data-a="me" aria-label="${esc(S.al.n)}, לשנות שם או צבע">${pal(1, 72)}<span><b>${esc(S.al.n)}</b>${T(l)}</span></button>`;
+const head = (t, to, l) => `<header><button class="rnd" data-a="to:${to}" aria-label="חזרה">${ic('back')}</button><h1 tabindex="-1">${t}</h1><button class="pill" data-a="to:shop" aria-label="החנות, ${coins()} מטבעות">${coin(coins())}</button></header>${mate(l)}`;
 const tile = (a, t, s, c) => `<button class="tile" data-a="${a}" style="background:${c}"><b>${t}</b>${s ? `<span>${s}</span>` : ''}</button>`;
 const SCREENS = {
   home() {
     const P = plan(), nx = P.find(p => !p.on), n = (S.days[ymd()] || {}).s || 0;
     return `<div class="home">${world()}<div class="top"><button class="pill" data-a="to:shop" aria-label="החנות, ${coins()} מטבעות">${coin(coins())}</button><button class="pill lv" data-a="to:way" aria-label="רמה ${S.lvl}"><span>רמה ${S.lvl}</span><i><u style="width:${S.pts % 100}%"></u></i></button><button class="rnd" data-a="to:bag" aria-label="התיק שלי">${ic('bag')}</button></div>
-    <div class="mid"><h1 class="bub" tabindex="-1">${nx ? T(nx.b) : n ? `זהו להיום! הצלחת ב-${n} דברים` : 'זהו להיום!'}</h1>${pal(nx ? 1 : 2, 230)}</div>
+    <div class="mid"><h1 class="bub" tabindex="-1">${nx ? T(nx.b) : n ? `זהו להיום! הצלחת ב-${n} דברים` : 'זהו להיום!'}</h1><button class="nm" data-a="me" aria-label="${esc(S.al.n)}, לשנות שם או צבע">${pal(nx ? 1 : 2, 210)}<b>${esc(S.al.n)} ${ic('pen')}</b></button></div>
     <div class="bot"><div class="dots" role="img" aria-label="${P.filter(p => p.on).length} מתוך ${P.length}">${P.map(p => `<span class="${p.on ? 'on' : ''}">${ic('star', 1)}</span>`).join('')}</div>
     <button class="go" data-a="${nx ? nx.k : 'to:way'}">${nx ? (P[0].on ? 'ממשיכים' : 'מתחילים') : 'לראות את ההצלחות שלי'}</button>
     <div class="two"><button data-a="did">הצלחתי!</button><button data-a="sos">קשה לי עכשיו</button></div></div></div>`;
   },
   bag() {
-    return `${head('התיק שלי', 'home')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, וגם בגיבוי אצל ההורים.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, וגם בגיבוי אצל ההורים.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
   },
   way() {
     const base = new Date(); base.setDate(base.getDate() - base.getDay() - wk * 7);
     const W = [...Array(7)].map((_, i) => { const d = new Date(base); d.setDate(d.getDate() + i); return ymd(d) }), cnt = d => S.days[d]?.s || S.log.filter(l => l.d === d).length;
     if (!W.includes(picked)) picked = W.includes(ymd()) ? ymd() : W[6];
     const L = S.log.filter(l => l.d === picked), sum = W.reduce((a, d) => a + cnt(d), 0), all = Object.values(S.days).reduce((a, d) => a + (d.s || 0), 0) || S.log.length, D = [...Array(14)].map((_, i) => S.days[back(13 - i)]?.loud);
-    return `${head('ההצלחות שלי')}<section class="box"><div class="wk"><button class="rnd" data-a="wk:1" aria-label="שבוע קודם">${ic('back')}</button><b>${nice(W[0])} עד ${nice(W[6])}</b><button class="rnd flip" data-a="wk:-1" aria-label="שבוע הבא" ${wk ? '' : 'disabled'}>${ic('back')}</button></div>
+    return `${head('ההצלחות שלי', 'bag', all ? 'תראה כמה כבר הצלחת!' : 'כל הצלחה תהיה פה כוכב.')}<section class="box"><div class="wk"><button class="rnd" data-a="wk:1" aria-label="שבוע קודם">${ic('back')}</button><b>${nice(W[0])} עד ${nice(W[6])}</b><button class="rnd flip" data-a="wk:-1" aria-label="שבוע הבא" ${wk ? '' : 'disabled'}>${ic('back')}</button></div>
     <div class="days">${W.map((d, i) => { const n = cnt(d); return `<button data-a="day:${d}" aria-pressed="${d === picked}" aria-label="יום ${'אבגדהוש'[i]}, ${n} הצלחות"><span class="col">${n > 6 ? `<em>${n}</em>` : ''}${ic('star', 1).repeat(Math.min(6, n))}</span><b>${'אבגדהוש'[i]}'</b></button>` }).join('')}</div>
     <p class="c">${sum ? `<b>${sum}</b> הצלחות השבוע, <b>${all}</b> בסך הכול` : 'כאן יופיעו הכוכבים שלך'}</p></section>
     <section class="box"><h2>${picked === ymd() ? 'היום' : nice(picked)}</h2>${L.length ? L.map(l => `<p class="li">${ic('star', 1)}<span>${T(l.x)}</span>${l.c ? `<bdi dir="ltr">+${l.c}</bdi>` : ''}</p>`).join('') : '<p class="soft">אין כאן כוכבים, וזה בסדר גמור.</p>'}</section>
@@ -208,19 +210,19 @@ const SCREENS = {
   },
   shop() {
     const g = (t, f) => `<h2>${t}</h2><div class="shop">${SHOP.filter(f).map(item).join('')}</div>`;
-    return `${head('החנות', 'home')}${g('כלים שהם משחקים', i => i.k === 'game' || i.k === 'card')}${g('לדמות שלי', i => WEAR[i.id])}${g('עולמות', i => WORLD[i.id])}
+    return `${head('החנות', 'home', 'מה בא לך לקנות?')}${g('כלים שהם משחקים', i => i.k === 'game' || i.k === 'card')}${g('לדמות שלי', i => WEAR[i.id])}${g('עולמות', i => WORLD[i.id])}
     <h2>הפתעות מהבית</h2><p class="soft">מסכמים עם ההורים: סרט, גלידה, לבחור ארוחה.</p><div class="shop">${S.prizes.map((p, i) => `<div class="it"><b>${esc(p.x)}</b>${p.got ? `<span class="soft">קיבלתי ב-${nice(p.got)}</span>` : `<button data-a="prize:${i}" class="${coins() < p.p ? 'far' : 'yes'}">${coin(p.p)}</button><button class="txt" data-a="delprize:${i}">למחוק</button>`}</div>`).join('')}<button class="it add" data-a="newprize">להוסיף הפתעה</button></div>`;
   },
   tool() {
     const G = SHOP.filter(i => i.k === 'game' && has(i.id));
-    return `${head('הכלים שלי')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('cough', 'מישהו השתעל רחוק?', '', '#ffe0b8')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או אזעקה?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
+    return `${head('הכלים שלי', 'bag', 'איזה כלי יעזור עכשיו?')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('cough', 'מישהו השתעל רחוק?', '', '#ffe0b8')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או אזעקה?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
   },
   lad() {
     const o = [...S.ladder].sort((a, b) => a.r - b.r), now = o.filter(l => l.ok < 3), mine = o.filter(l => l.ok >= 3), c = l => `<button class="stp" data-a="step:${l.id}"><span>${T(l.x)}</span><span class="st" aria-label="${Math.min(3, l.ok)} מתוך 3">${[0, 1, 2].map(i => `<i class="${i < l.ok ? 'on' : ''}">${ic('star', 1)}</i>`).join('')}</span></button>`;
-    return `${head('האתגרים שלי')}<p>בוחרים אחד. אחרי 3 פעמים הוא שלך.</p>${now.slice(0, 3).map(c).join('') || '<p class="box">כל האתגרים שלך!</p>'}${now.length > 3 ? `<details><summary>בהמשך (${now.length - 3})</summary>${now.slice(3).map(c).join('')}</details>` : ''}${mine.length ? `<details><summary>כבר שלי (${mine.length})</summary>${mine.map(c).join('')}</details>` : ''}<button data-a="newstep">להמציא אתגר</button>`;
+    return `${head('האתגרים שלי', 'bag', 'בוחרים אחד. אחרי 3 פעמים הוא שלך.')}${now.slice(0, 3).map(c).join('') || '<p class="box">כל האתגרים שלך!</p>'}${now.length > 3 ? `<details><summary>בהמשך (${now.length - 3})</summary>${now.slice(3).map(c).join('')}</details>` : ''}${mine.length ? `<details><summary>כבר שלי (${mine.length})</summary>${mine.map(c).join('')}</details>` : ''}<button data-a="newstep">להמציא אתגר</button>`;
   },
   team() {
-    return `${head('מי עוזר לי')}<p>אני עוזר לך להתאמן. אנשים אמיתיים עוזרים עוד יותר.</p>
+    return `${head('מי עוזר לי', 'bag', 'אני עוזר לך להתאמן. אנשים אמיתיים עוזרים עוד יותר.')}
     <details><summary>המשפחה שלי</summary><p>מה יעזור לך? סמן ותראה להם.</p>${HELPERS.map((h, i) => `<label class="ck"><input type="checkbox" data-c="help:${i}" ${S.help.includes(i) ? 'checked' : ''}><span>${h}</span></label>`).join('')}</details>
     ${TEAM.map((t, i) => `<details><summary>${t[0]}</summary><p>${t[2]}</p><b>מה בא לך לשאול?</b>${t[3].map((q, j) => `<label class="ck"><input type="checkbox" data-c="ask:${i}-${j}" ${S.ask[i + '-' + j] ? 'checked' : ''}><span>${q}</span></label>`).join('')}</details>`).join('')}
     <button data-a="report">הדף שלי לפגישה</button>
@@ -241,7 +243,7 @@ const close = () => { stop(); F = null; flow.hidden = true; flow.innerHTML = '';
 const done = () => { if (S.draft?.k === F.k) S.draft = null; F.fin = 1 }; // called by the step that pays, before win()
 const show = () => {
   stop(); F.need = null; F.after = null; const v = F.steps[F.i](F.x), n = F.steps.length;
-  flow.innerHTML = `<div class="wrap"><div class="row"><button class="rnd" data-a="${F.i && !F.fin && !F.once ? 'prev' : 'close'}" aria-label="${F.i && !F.fin && !F.once ? 'חזרה' : 'לסגור'}" ${S.on || F.i ? '' : 'style="visibility:hidden"'}>${ic(F.i && !F.fin && !F.once ? 'back' : 'x')}</button><span class="bar"><i style="width:${(F.i + 1) / n * 100}%"></i></span></div>${v}</div>`;
+  flow.innerHTML = `<div class="wrap"><div class="row"><button class="rnd" data-a="${F.i && !F.fin && !F.once ? 'prev' : 'close'}" aria-label="${F.i && !F.fin && !F.once ? 'חזרה' : 'לסגור'}" ${S.on || F.i ? '' : 'style="visibility:hidden"'}>${ic(F.i && !F.fin && !F.once ? 'back' : 'x')}</button><span class="bar"><i style="width:${(F.i + 1) / n * 100}%"></i></span>${S.on && !v.includes('class="pal') ? pal(1, 56) : ''}</div>${v}</div>`;
   flow.scrollTop = 0; const h = flow.querySelector('h1,h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) } F.after?.();
 };
 const next = () => {
@@ -264,7 +266,7 @@ const timer = (sec, fn) => { const e = Date.now() + sec * 1e3, f = () => { const
 
 const ONB = [
   () => `<div class="cen">${pal(1, 230)}<h1>היי!</h1><p class="say">אני שומר עליך. לפעמים אני מצפצף סתם, בעיקר על הפה. בוא נתאמן ביחד, כמה דקות ביום.</p></div>${end('בוא')}`,
-  x => `<div class="cen" id="pv">${pal(1, 150)}</div><h1>איך תקרא לי?</h1><div class="opts">${NAMES.map(n => `<button data-a="name:${n}">${n}</button>`).join('')}</div><input type="text" id="n" data-f="n" maxlength="14" placeholder="או שם אחר" aria-label="שם אחר" value="${esc(x.n || '')}">${end('זה השם', need('n'))}`,
+  x => `<div class="cen" id="pv">${pal(1, 96)}</div><h1>איך תקרא לי?</h1><div class="opts duo">${NAMES.map(n => `<button data-a="name:${n}">${n}</button>`).join('')}</div><input type="text" id="n" data-f="n" maxlength="14" placeholder="או שם שהמצאת" aria-label="שם אחר" value="${esc(x.n || '')}">${end('זה השם', need('n'))}`,
   x => `<div class="cen">${pal(2, 190)}</div><h1>${esc(x.n)}! ואיזה צבע?</h1><div class="clr">${COLORS.map((c, i) => `<button data-a="color:${i}" aria-label="צבע ${i + 1}" aria-pressed="${S.al.c === c}" style="background:${c}"></button>`).join('')}</div>${end('מתחילים', false, 'start')}`
 ];
 
@@ -349,8 +351,9 @@ const FLOWS = {
       return yay(!p ? 'שבוע ראשון!' : s < p.s ? 'השבוע היה שקט יותר' : s === p.s ? 'כמו בשבוע שעבר' : 'היה שבוע רועש', (s >= 10 ? 'זה תופס עכשיו הרבה מקום. כדאי להראות להורים את "הדף שלי לפגישה" וללכת יחד למישהו שמבין בזה.' : 'נבדוק שוב בעוד שבוע.'), c);
     }], {}, 'week');
   },
+  me() { open([ONB[1], x => ONB[2](x).replace('data-a="start"', 'data-a="mesave"').replace('מתחילים', 'לשמור')], { n: S.al.n }) },
   report() { open([() => `<h1>הדף שלי לפגישה</h1><pre class="box">${esc(report())}</pre>${end('להעתיק', false, 'copyrep')}`]) },
-  settings() { open([() => `<h1>הגדרות</h1><label>השם של הדמות<input type="text" id="rn" maxlength="14" value="${esc(S.al.n)}"></label><button data-a="rename">לשמור שם</button><h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
+  settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button><h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
 
   /* ---------- games bought in the shop ---------- */
   surf() {
@@ -403,7 +406,7 @@ const ACT = {
   to(k) { scr = k; picked = null; wk = 0; draw(1) }, next, prev() { F.i--; show() }, close() { if (gifts.length) gift(); else close() },
   day(d) { picked = d; draw() }, wk(n) { wk = Math.max(0, wk + +n); picked = null; draw() },
   start() { S.al.n = F.x.n.trim(); S.on = true; save(); close(); scr = 'home'; draw(1); navigator.storage?.persist?.().catch(() => { }) },
-  name(n) { F.x.n = n; $('#n').value = n; refresh() }, color(i) { S.al.c = COLORS[i]; show() },
+  name(n) { F.x.n = n; $('#n').value = n; refresh() }, color(i) { S.al.c = COLORS[i]; if (S.on) save(); show() },
   pick(k, i, b) {
     if (lock) return; i = +i; const x = F.x; if (k === 'q' && x.qok) return; x[k] = i; for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b);
     if (k === 'q') { const ok = i === x.ok, fb = $('#fb'); fb.hidden = false; fb.innerHTML = ok ? 'נכון! ' + T(x.why) : 'כמעט. נסה תשובה אחרת.'; if (ok) { x.qok = 1; unlock() } return }
@@ -419,7 +422,7 @@ const ACT = {
   prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); spend('prize:' + p.i, p.p); save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.gone[S.prizes[i].i] = 1; S.prizes.splice(i, 1); save(); draw() },
   copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
   restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); page = uid(); got = null; seen = null; save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
-  rename() { const n = $('#rn').value.trim(); if (n) { S.al.n = n; save(); close() } },
+  mesave() { S.al.n = F.x.n.trim(); F.fin = 1; save(); close(); say(`נעים מאוד, אני ${S.al.n}!`) },
   wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); page = uid(); got = null; seen = null; snap = softs(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.a.split(':'); if (k !== 'wipe') wipeAsk = 0; if (ACT[k]) ACT[k](...a, b); else FLOWS[k]?.(...a) });

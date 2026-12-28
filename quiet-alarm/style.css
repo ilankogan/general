@@ -47,3 +47,6 @@ input[type=text],textarea{width:100%;min-height:56px;padding:12px 16px;border:2p
 #toast{position:fixed;inset-inline:16px;bottom:34px;margin:auto;max-width:380px;background:var(--ink);color:#fff;border-radius:20px;padding:14px 18px;text-align:center;z-index:20;transition:opacity .25s;opacity:0;pointer-events:none}#toast.on{opacity:1}
 .body{transform-origin:50px 100px;animation:bob 2.6s ease-in-out infinite}.m2 .body{animation:hop .9s ease-in-out infinite}@keyframes bob{50%{transform:scale(1.02,.98)}}@keyframes hop{50%{transform:translateY(-6px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.nm,.nm:active{background:none;padding:0;display:grid;justify-items:center;gap:2px}.nm b{background:#fff;border-radius:20px;padding:6px 16px;min-height:44px;display:flex;align-items:center;gap:8px;font-size:20px}.nm b svg{width:18px;height:18px;color:var(--soft)}
+.mate{display:flex;align-items:center;gap:10px;background:none;padding:0;text-align:start;font-weight:400}.mate svg{flex:none}.mate span{background:#fff;border-radius:22px;padding:10px 16px;line-height:1.35}.mate b{display:block}#flow .row>.pal{flex:none;margin-block:-6px}
+#pv+h1{margin-block:0!important}#pv+h1+.opts button{min-height:54px}

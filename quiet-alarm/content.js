@@ -1,6 +1,6 @@
 // All the words of the app. {A} is replaced by the name the child gave the alarm.
 const COLORS = ['#ffb347', '#ffd84d', '#8be08b', '#ff9ecb', '#b9a3ff', '#7cc9ff'];
-const NAMES = ['זמזם', 'פיפס', 'הנודניק', 'בלגניסט'];
+const NAMES = ['זמזם', 'פיפס', 'ניצוץ', 'שומשום', 'הנודניק', 'בלגניסט'];
 const WHYS = ['לענות לאנשים בקול בלי לחשוב פעמיים', 'לדבר חופשי עם חברים', 'לשחק בלי הפסקות', 'לאכול בכיף ליד אחרים', 'להרגיש פחות נבוך', 'שיהיה לי ראש פנוי'];
 
 // Eight camps on the mountain, three short lessons in each. ok = index of the good answer.
