@@ -195,7 +195,7 @@ const SCREENS = {
     <div class="two"><button data-a="did">הצלחתי!</button><button data-a="sos">קשה לי עכשיו</button></div></div></div>`;
   },
   bag() {
-    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, וגם בגיבוי אצל ההורים.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד. ההורים יכולים לראות סיכום.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
   },
   way() {
     const base = new Date(); base.setDate(base.getDate() - base.getDay() - wk * 7);
@@ -226,7 +226,7 @@ const SCREENS = {
     <details><summary>המשפחה שלי</summary><p>מה יעזור לך? סמן ותראה להם.</p>${HELPERS.map((h, i) => `<label class="ck"><input type="checkbox" data-c="help:${i}" ${S.help.includes(i) ? 'checked' : ''}><span>${h}</span></label>`).join('')}</details>
     ${TEAM.map((t, i) => `<details><summary>${t[0]}</summary><p>${t[2]}</p><b>מה בא לך לשאול?</b>${t[3].map((q, j) => `<label class="ck"><input type="checkbox" data-c="ask:${i}-${j}" ${S.ask[i + '-' + j] ? 'checked' : ''}><span>${q}</span></label>`).join('')}</details>`).join('')}
     <button data-a="report">הדף שלי לפגישה</button>
-    <section class="box"><h2>מתי מספרים למבוגר עוד היום?</h2><p>כשקשה לאכול או לשתות, כשכואב לבלוע, כשנחנקים או משתעלים בבליעה, או כשהכול נהיה קשה מאוד פתאום.</p><p>יש מחשבות לפגוע בעצמך? מספרים למבוגר עכשיו. אפשר גם לדבר עם ער"ן, בלי להגיד שם: <a href="tel:1201"><b>1201</b></a>. בסכנה או כשקשה לנשום: <a href="tel:101"><b>101</b></a>.</p><p class="soft">האפליקציה לא שולחת הודעות לאף אחד. צריך לספר בעצמך.</p></section>`;
+    <section class="box"><h2>מתי מספרים למבוגר עוד היום?</h2><p>כשקשה לאכול או לשתות, כשכואב לבלוע, כשנחנקים או משתעלים בבליעה, או כשהכול נהיה קשה מאוד פתאום.</p><p>יש מחשבות לפגוע בעצמך? מספרים למבוגר עכשיו. אפשר גם לדבר עם ער"ן, בלי להגיד שם: <a href="tel:1201"><b>1201</b></a>. בסכנה או כשקשה לנשום: <a href="tel:101"><b>101</b></a>.</p><p class="soft">${API ? 'ההורים יכולים לראות סיכום, אבל לא מקבלים הודעה. ' : 'האפליקציה לא שולחת הודעות לאף אחד. '}צריך לספר בעצמך.</p></section>`;
   }
 };
 const draw = top => { app.className = 's-' + scr; app.innerHTML = S.on ? SCREENS[scr]() : ''; if (top) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }) } };
@@ -275,10 +275,10 @@ const SILLY = ['ברווז', 'רובוט', 'זמר אופרה', 'קריין כד
 const FLOWS = {
   check() {
     const eat = used() % 3 === 0;
-    open([ask('איך היה לך היום?', 'mood', ['ממש לא טוב', 'לא משהו', 'ככה ככה', 'טוב', 'מעולה'], 'faces', (t, i) => face(i) + `<span>${t}</span>`), lev('כמה {A} הפריע היום?', 'loud'),
+    open([...(API && !S.at.par ? [card('לפני שמתחילים, חשוב לי שתדע: ההורים שלך יכולים לראות סיכום של מה שעשית וסימנת כאן.\n\nזה לא ציון. ככה הם יודעים מתי לעזור.', 'הבנתי')] : []), ask('איך היה לך היום?', 'mood', ['ממש לא טוב', 'לא משהו', 'ככה ככה', 'טוב', 'מעולה'], 'faces', (t, i) => face(i) + `<span>${t}</span>`), lev('כמה {A} הפריע היום?', 'loud'),
     ...(eat ? [ask('איך היה לאכול ולשתות?', 'eat', ['רגיל', 'קצת קשה', 'ממש קשה, או כואב'])] : []),
     x => {
-      done(); Object.assign(today(), { mood: x.mood, loud: V[x.loud] }, x.eat != null && { eat: x.eat }); const c = win('סיפרתי איך היה היום', 5, 'check');
+      done(); if (API) S.at.par ||= Date.now(); Object.assign(today(), { mood: x.mood, loud: V[x.loud] }, x.eat != null && { eat: x.eat }); const c = win('סיפרתי איך היה היום', 5, 'check');
       return x.eat === 2 ? `<h1>את זה מספרים למבוגר עוד היום</h1><p class="say">תראה להורה את המסך ותגיד: "היה לי ממש קשה לאכול או לשתות". כדאי שגם רופא יבדוק.</p>${end('אני הולך לספר')}` : yay('תודה שסיפרת', x.mood < 2 ? 'יש ימים כאלה. אני איתך.' : x.loud > 2 ? 'יום לא קל. נבחר היום משהו קל.' : 'כיף לשמוע.', c);
     }], {}, 'check');
   },
@@ -344,16 +344,16 @@ const FLOWS = {
   book() { open([() => `<h1>מה למדתי</h1><div class="opts">${CAMPS.flatMap(c => c.l).slice(0, S.les).map((l, i) => `<button data-a="read:${i}">${T(l[0])}</button>`).join('')}</div>`]) },
   week() {
     const q = WEEK.map((w, i) => ask(w[0], 'w' + i, w[1]));
-    open([...(S.why.length ? [] : [x => ask('מה הכי תרצה שיהיה קל יותר?', 'y', WHYS)()]), ...q, ask('היו לך השבוע מחשבות לפגוע בעצמך?', 'safe', ['לא', 'כן', 'לא רוצה לענות']),
+    open([...(S.why.length ? [] : [x => ask('מה הכי תרצה שיהיה קל יותר?', 'y', WHYS)()]), ...q, () => `<h1>היו לך השבוע מחשבות לפגוע בעצמך?</h1>${API ? '<p>גם ההורים שלך יכולים לראות את התשובה הזאת, כדי שיוכלו לעזור.</p>' : ''}${opts('safe', ['לא', 'כן', 'לא רוצה לענות'])}`,
     x => {
-      done(); if (x.y != null) S.why = [x.y]; const a = [0, 1, 2, 3, 4].map(i => x['w' + i]), s = a.reduce((m, v) => m + v), p = S.weeks.at(-1); S.weeks.push({ d: ymd(), s, a }); today().week = 1; const c = win('סיימתי שבוע שלם', 15, 'week');
-      if (x.safe) return `<h1>${x.safe === 1 ? 'טוב שסיפרת' : 'בסדר לא לענות כאן'}</h1><p class="say">${x.safe === 1 ? 'עכשיו הולכים להורה או למבוגר אחר ואומרים: "יש לי מחשבות לפגוע בעצמי, ואני צריך עזרה".' : 'אם יש משהו כזה, מספרים עוד היום למבוגר שסומכים עליו.'}\n\nאני לא יכול לספר במקומך. אפשר לדבר עם ער"ן בכל שעה, בלי להגיד שם. בסכנה מתקשרים ל-101.</p><div class="end"><a class="go" href="tel:1201">להתקשר ל-1201</a><button data-a="next">הבנתי</button></div>`;
+      done(); if (x.y != null) S.why = [x.y]; const a = [0, 1, 2, 3, 4].map(i => x['w' + i]), s = a.reduce((m, v) => m + v), p = S.weeks.at(-1); S.weeks.push({ d: ymd(), s, a, safe: x.safe }); today().week = 1; const c = win('סיימתי שבוע שלם', 15, 'week');
+      if (x.safe) return `<h1>${x.safe === 1 ? 'טוב שסיפרת' : 'בסדר לא לענות כאן'}</h1><p class="say">${x.safe === 1 ? 'עכשיו הולכים להורה או למבוגר אחר ואומרים: "יש לי מחשבות לפגוע בעצמי, ואני צריך עזרה".' : 'אם יש משהו כזה, מספרים עוד היום למבוגר שסומכים עליו.'}\n\n${API ? 'ההורים אולי יראו את זה רק אחר כך, אז לא מחכים. ' : 'אני לא יכול לספר במקומך. '}אפשר לדבר עם ער"ן בכל שעה, בלי להגיד שם. בסכנה מתקשרים ל-101.</p><div class="end"><a class="go" href="tel:1201">להתקשר ל-1201</a><button data-a="next">הבנתי</button></div>`;
       return yay(!p ? 'שבוע ראשון!' : s < p.s ? 'השבוע היה שקט יותר' : s === p.s ? 'כמו בשבוע שעבר' : 'היה שבוע פחות קל', (s >= 10 ? 'זה תופס עכשיו הרבה מקום. כדאי להראות להורים את "הדף שלי לפגישה" וללכת יחד למישהו שמבין בזה.' : 'נבדוק שוב בעוד שבוע.'), c);
     }], {}, 'week');
   },
   me() { open([ONB[1], x => ONB[2](x).replace('data-a="start"', 'data-a="mesave"').replace('מתחילים', 'לשמור')], { n: S.al.n }) },
   report() { open([() => `<h1>הדף שלי לפגישה</h1><pre class="box">${esc(report())}</pre>${end('להעתיק', false, 'copyrep')}`]) },
-  settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button><h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
+  settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button>${API && S.id ? '<h2>להורים</h2><button data-a="parlink">קישור לדף ההורים</button>' : ''}<h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
 
   /* ---------- games bought in the shop ---------- */
   surf() {
@@ -420,7 +420,7 @@ const ACT = {
   buy(id) { const i = SHOP.find(a => a.id === id); if (has(id) || (id === 'x2' && S.x2)) return; if (coins() < i.p) return say(`חסרים עוד ${i.p - coins()} מטבעות`); spend(id === 'x2' ? 'x2:' + uid() : id, i.p, id === 'x2' ? 1 : 0); if (id !== 'x2') { S.own.push(id); if (i.k !== 'game') S.eq[i.k] = id } save(); draw(); say(i.k === 'game' ? 'שלך! מחכה לך גם ב"הכלים שלי"' : 'שלך!') },
   wear(id) { const i = SHOP.find(a => a.id === id); if (S.eq[i.k] === id) delete S.eq[i.k]; else S.eq[i.k] = id; save(); draw() },
   prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); spend('prize:' + p.i, p.p); save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.gone[S.prizes[i].i] = 1; S.prizes.splice(i, 1); save(); draw() },
-  copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
+  parlink: () => copy(new URL('parent/#' + S.id, location.href).href, 'הקישור הועתק. שולחים רק להורים.'), copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
   restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); page = uid(); got = null; seen = null; save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
   mesave() { S.al.n = F.x.n.trim(); F.fin = 1; save(); close(); say(`נעים מאוד, אני ${S.al.n}!`) },
   wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); page = uid(); got = null; seen = null; snap = softs(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
