@@ -13,33 +13,93 @@ const nice = s => { const [, m, d] = s.split('-'); return +d + '.' + +m };
 /* ---------- saved state: written after every single answer ---------- */
 const V = [1, 3, 5, 7, 9]; // the five difficulty / loudness levels, kept on a 0-10 scale
 const near = r => V.reduce((a, v, i) => Math.abs(v - r) < Math.abs(V[a] - r) ? i : a, 0);
-const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, draft: null, id: '' });
-const load = j => { const s = { ...fresh(), ...j }; if (!j.log) s.log = (j.climbs || []).map(c => ({ d: c.d, x: s.ladder.find(l => l.id === c.id)?.x || 'אתגר', c: 20 })); if (!j.lvl) s.lvl = 1 + Math.floor(s.pts / 100); return s };
+const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, n: {}, buys: {}, gone: {}, at: {}, draft: null, id: '' });
+const uid = () => Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 7);
+/* What makes two devices mergeable: every list entry has its own id (i); coins are counted per page load (n) and
+   purchases are kept one by one (buys), so pts, spent and x2 are only sums of those; removals are remembered (gone);
+   settings carry the time they were changed (at). */
+const LISTS = ['log', 'climbs', 'sos', 'labs', 'weeks', 'prizes'];
+const sums = s => { const b = Object.values(s.buys); s.pts = Object.values(s.n).reduce((m, v) => m + v, 0); s.spent = b.reduce((m, v) => m + v.p, 0); s.x2 = b.some(v => v.c && !v.u) ? 1 : 0; return s };
+const load = j => {
+  const s = { ...fresh(), ...j };
+  if (!j.log) s.log = (j.climbs || []).map(c => ({ d: c.d, x: s.ladder.find(l => l.id === c.id)?.x || 'אתגר', c: 20 }));
+  for (const [id, x, q] of STEPS.slice(14)) if (!s.gone[id] && !s.ladder.some(l => l.id === id)) s.ladder = [...s.ladder, { id, x, r: q, ok: 0 }]; // challenges added later
+  if (!j.lvl) s.lvl = 1 + Math.floor(s.pts / 100);
+  if (!j.n) { s.n = { old: s.pts }; s.buys = {}; if (s.spent) s.buys.old = { p: s.spent }; if (s.x2) s.buys['x2:old'] = { p: 0, c: 1 } }
+  for (const k of LISTS) { // entries from before ids existed get the same id on every device
+    const n = {}; for (const e of s[k]) if (!e.i) { const { got, ...o } = e, t = JSON.stringify(o); n[t] = (n[t] || 0) + 1; let h = 5381, g = 7; for (const c of t) { h = (h * 33 ^ c.codePointAt(0)) >>> 0; g = (g * 31 + c.codePointAt(0)) >>> 0 } e.i = '0' + h.toString(36) + g.toString(36) + '.' + n[t] }
+  }
+  return sums(s);
+};
+const SOFT = ['al', 'why', 'ask', 'help', 'eq'];
+// Joins two copies of the same game. The order does not matter and repeating it changes nothing; only an unfinished exercise stays with `a`.
+const merge = (a, b) => {
+  const [o, w] = a.t <= b.t ? [a, b] : [b, a], m = JSON.parse(JSON.stringify({ ...o, ...w })), max = Math.max, cp = v => JSON.parse(JSON.stringify(v));
+  m.n = { ...o.n }; for (const k in w.n) m.n[k] = max(w.n[k], o.n[k] || 0);
+  m.buys = cp(o.buys); for (const k in w.buys) { const x = m.buys[k], y = w.buys[k]; m.buys[k] = { ...x, ...y, p: max(y.p, x?.p || 0), ...((x?.u || y.u) && { u: 1 }) } }
+  m.gone = { ...o.gone, ...w.gone }; m.own = [...new Set([...o.own, ...w.own])].sort();
+  for (const k of LISTS) {
+    const M = new Map(cp(o[k]).map(e => [e.i, e])); for (const e of cp(w[k])) { const x = M.get(e.i), got = [x?.got, e.got].filter(Boolean).sort()[0]; M.set(e.i, { ...x, ...e, ...(got && { got }) }) }
+    m[k] = [...M.values()].filter(e => !m.gone[e.i]).sort((x, y) => { const p = (x.d || '') + x.i, q = (y.d || '') + y.i; return p < q ? -1 : p > q ? 1 : 0 });
+  }
+  m.at = { ...o.at }; for (const k in w.at) m.at[k] = max(w.at[k], o.at[k] || 0);
+  const newer = k => (o.at[k] || 0) > (w.at[k] || 0) ? o : w;
+  for (const k of SOFT) m[k] = cp(newer(k)[k]);
+  const L = new Map(); for (const s of [o, w]) for (const l of s.ladder) L.set(l.id, l);
+  m.ladder = [...L.values()].filter(l => !m.gone[l.id]).map(l => { const f = s => s.ladder.find(q => q.id === l.id), src = f(newer('l:' + l.id)) || l; return { ...src, ok: max(f(o)?.ok || 0, f(w)?.ok || 0, m.climbs.filter(c => c.id === l.id && c.kept === 0).length) } });
+  for (const d of new Set([...Object.keys(o.days), ...Object.keys(w.days)])) { const x = o.days[d] || {}, y = w.days[d] || {}, s = max(x.s || 0, y.s || 0, m.log.filter(e => e.d === d).length); m.days[d] = { ...x, ...y, ...(s && { s }) } }
+  for (const k of ['les', 'talks', 'lvl', 't']) m[k] = max(o[k], w[k]);
+  m.on = o.on || w.on; m.id = a.id || b.id; m.draft = a.draft; return sums(m);
+};
+const canon = s => JSON.stringify({ ...s, t: 0, ladder: [...s.ladder].sort((x, y) => x.id < y.id ? -1 : 1) }, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
 let S = fresh(), local = true, cloud = false;
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) S = load(j) } catch { local = false }
 let remote = null, pushT = 0;
 const send = () => { clearTimeout(pushT); pushT = 0; remote?.set({ t: S.t, json: JSON.stringify(S) }).then(() => cloud = true, () => cloud = false) };
 const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-let sent = 0, backT = 0, busy = false;
-// Sends the newest state; whatever fails is sent again on the next save, on reconnect or on the next visit.
-const backup = async () => {
-  clearTimeout(backT); backT = 0; if (!API || !S.on || !S.id || busy || sent === S.t) return;
-  busy = true; const t = S.t, body = JSON.stringify({ id: S.id, state: S });
-  try { const r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: new Blob([body]).size < 60000 })).json(); cloud = !!r.ok; if (r.ok) sent = t } catch { cloud = false }
-  busy = false; if (cloud && S.t !== t && !backT) backT = setTimeout(backup, 3000);
+let page = uid(); // this page load's own coin counter
+let snap = {}; const softs = () => Object.fromEntries([...SOFT.map(k => [k, JSON.stringify(S[k])]), ...S.ladder.map(l => ['l:' + l.id, '' + l.r])]);
+snap = softs();
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); local = true } catch { local = false } };
+let backT = 0, busy = false, again = false, seen = null, got = null, asked = 0; // seen = time stamp of the sheet's copy, got = a copy from elsewhere not joined yet
+const post = (s, keepalive) => { const t = Math.max(Date.now(), (seen || 0) + 1), body = JSON.stringify({ id: s.id, seen: seen || 0, state: { ...s, t } }); return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: keepalive && new Blob([body]).size < 60000 }).then(r => r.json()).then(r => { if (r.ok && !r.stale) seen = t; return r }) };
+// Joins what came from another device or tab. Waits while an exercise is open, so it never changes under the child's hands.
+const adopt = () => {
+  if (!got || F) return false; const g = got; got = null; if (g.id !== S.id) return false;
+  const m = merge(S, g); if (canon(m) === canon(S)) return false;
+  m.t = Date.now(); S = m; levels(); snap = softs(); store(); return true;
+};
+// Reads the sheet, joins, and writes back only what the sheet is missing. If another device wrote in between, the sheet refuses and we join again.
+const sync = async () => {
+  clearTimeout(backT); backT = 0; if (!API || !S.on || !S.id) return; if (busy) { again = true; return }
+  busy = true; again = false; asked = Date.now(); const id = S.id; let ok = false;
+  try {
+    for (let n = 0; n < 4 && !ok; n++) {
+      const r = await fetchGame(id); if (S.id !== id) break; seen = r ? r.t : 0;
+      if (r) { got = r; if (adopt()) { draw(); if (gifts.length) gift() } }
+      const m = r ? merge(S, r) : S; if (r && canon(m) === canon(r)) { ok = true; break }
+      const p = await post(m); if (S.id !== id || !p.ok) break; ok = !p.stale;
+    }
+    cloud = ok;
+  } catch { cloud = false }
+  busy = false; if (again && !backT) backT = setTimeout(sync, 3000);
 };
 const save = () => {
   if (API && S.on && !S.id) S.id = newId();
   if (API && S.id) history.replaceState(null, '', '#' + S.id); // a home-screen icon then finds its game even if the browser cleans up
+  for (const k of LISTS) for (const e of S[k]) e.i ||= uid();
+  const now = softs(); for (const k in now) if (k in snap && snap[k] !== now[k]) S.at[k] = Date.now(); snap = now;
   S.t = Date.now(); if (S.log.length > 1500) S.log = S.log.slice(-1500);
   for (const k of ['climbs', 'sos', 'labs']) if (S[k].length > 400) S[k] = S[k].slice(-400);
-  try { localStorage.setItem(KEY, JSON.stringify(S)); local = true } catch { local = false }
+  store();
   if (remote && !pushT) pushT = setTimeout(send, 1200);
-  if (API && !backT) backT = setTimeout(backup, 3000);
+  if (API && !backT) backT = setTimeout(sync, 3000);
 };
 const today = () => S.days[ymd()] ??= {};
 const T = s => esc(String(s).replaceAll('{A}', S.al.n || 'האזעקה'));
-const coins = () => S.pts - S.spent;
+const coins = () => Math.max(0, S.pts - S.spent); // two devices can spend the same coins before they meet
+const earn = c => { if (c) { S.n[page] = (S.n[page] || 0) + c; sums(S) } };
+const spend = (k, p, c) => { S.buys[k] = { p, ...(c && { c }) }; sums(S) };
 const has = id => S.own.includes(id);
 const say = m => { const t = $('#toast'); t.textContent = m; t.className = 'on'; clearTimeout(say.t); say.t = setTimeout(() => t.className = '', 2600) };
 
@@ -48,12 +108,14 @@ let gifts = [];
 // Every success is logged for its day. `once` pays coins only the first time that day.
 const win = (x, c, once) => {
   const d = today(); if (once) { if (d['p_' + once]) c = 0; d['p_' + once] = 1 }
-  S.log.push({ d: ymd(), x, c }); d.s = (d.s || 0) + 1; S.pts += c;
+  S.log.push({ d: ymd(), x, c }); d.s = (d.s || 0) + 1; earn(c);
+  levels(); save(); return c;
+};
+const levels = () => {
   while (S.lvl < 1 + Math.floor(S.pts / 100)) {
     S.lvl++; const free = SHOP.filter(i => i.k !== 'card' && i.p <= 80 && !has(i.id)), g = free[Math.floor(Math.random() * free.length)];
-    if (g) { S.own.push(g.id); gifts.push(g) } else { S.pts += 30; gifts.push(null) }
+    if (g) { S.own.push(g.id); gifts.push(g) } else { earn(30); gifts.push(null) }
   }
-  save(); return c;
 };
 
 /* ---------- drawings ---------- */
@@ -110,6 +172,7 @@ const plan = () => {
   const n = used(), d = S.days[ymd()] || {}, s = suggest(), P = [{ k: 'check', on: d.mood != null, b: S.al.n ? `היי! אני ${S.al.n}. איך היה היום?` : '', c: 5 }];
   const les = { k: 'lesson', on: d.les, b: 'יש לי משהו קטן להראות לך', c: 10 }, talk = { k: 'talk', on: d.talk, b: 'בוא נשחק. מדברים בקול!', c: 10 };
   if (d.week || weekDue()) P.push({ k: 'week', on: d.week, b: 'עבר שבוע! בוא נראה מה השתנה', c: 15 });
+  else if (d.cough || (n >= 1 && !S.at.cough)) P.push({ k: 'cough', on: d.cough, b: 'מישהו השתעל רחוק? יש לי טריק', c: 10 });
   else if (S.les < 24 && (n < 3 || n % 2 === 0)) P.push(les); else P.push(talk);
   if (n === 1 || n === 2) P.push(talk);
   if (n >= 2 && s) P.push({ k: 'climb:' + s.id, on: d.climb, b: 'אתגר קטן: ' + s.x, c: 20 });
@@ -150,7 +213,7 @@ const SCREENS = {
   },
   tool() {
     const G = SHOP.filter(i => i.k === 'game' && has(i.id));
-    return `${head('הכלים שלי')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או אזעקה?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
+    return `${head('הכלים שלי')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('cough', 'מישהו השתעל רחוק?', '', '#ffe0b8')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או אזעקה?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
   },
   lad() {
     const o = [...S.ladder].sort((a, b) => a.r - b.r), now = o.filter(l => l.ok < 3), mine = o.filter(l => l.ok >= 3), c = l => `<button class="stp" data-a="step:${l.id}"><span>${T(l.x)}</span><span class="st" aria-label="${Math.min(3, l.ok)} מתוך 3">${[0, 1, 2].map(i => `<i class="${i < l.ok ? 'on' : ''}">${ic('star', 1)}</i>`).join('')}</span></button>`;
@@ -174,7 +237,7 @@ const open = (steps, x = {}, k) => {
   F = { steps, i: 0, x, k }; const d = S.draft; if (k && d?.k === k && d.d === ymd() && d.i < steps.length) { F.i = d.i; F.x = { ...x, ...d.x } }
   flow.hidden = false; app.inert = true; show();
 };
-const close = () => { stop(); F = null; flow.hidden = true; flow.innerHTML = ''; app.inert = false; draw() };
+const close = () => { stop(); F = null; flow.hidden = true; flow.innerHTML = ''; app.inert = false; if (adopt() && !backT) backT = setTimeout(sync, 3000); draw(); if (gifts.length) gift() };
 const done = () => { if (S.draft?.k === F.k) S.draft = null; F.fin = 1 }; // called by the step that pays, before win()
 const show = () => {
   stop(); F.need = null; F.after = null; const v = F.steps[F.i](F.x), n = F.steps.length;
@@ -185,7 +248,7 @@ const next = () => {
   if (!F) return; if (++F.i >= F.steps.length) { if (gifts.length) return gift(); return close() }
   if (F.k && !F.fin) { S.draft = { k: F.k, d: ymd(), i: F.i, x: F.x }; save() } show();
 };
-const gift = () => { const g = gifts.shift(); F = { steps: [() => `<div class="cen"><h1>עלית לרמה ${S.lvl}!</h1>${pal(2, 200, S.al.c, g && WEAR[g.id] ? { [g.k]: g.id } : S.eq)}<p class="big">${g ? `קיבלת מתנה: ${g.n}` : 'קיבלת 30 מטבעות'}</p>${g ? '<p>היא מחכה לך בחנות.</p>' : ''}</div>${end('יש!')}`], i: 0, x: {}, fin: 1 }; show() };
+const gift = () => { const g = gifts.shift(); open([() => `<div class="cen"><h1>עלית לרמה ${S.lvl}!</h1>${pal(2, 200, S.al.c, g && WEAR[g.id] ? { [g.k]: g.id } : S.eq)}<p class="big">${g ? `קיבלת מתנה: ${g.n}` : 'קיבלת 30 מטבעות'}</p>${g ? '<p>היא מחכה לך בחנות.</p>' : ''}</div>${end('יש!')}`]); F.fin = 1 };
 const end = (t = 'הלאה', dis = false, a = 'next') => `<div class="end"><button class="go" data-a="${a}" ${dis ? 'disabled' : ''}>${t}</button></div>`;
 const opts = (k, arr, cls = '', v = x => T(x)) => `<div class="opts ${cls}">${arr.map((c, i) => `<button data-a="pick:${k}:${i}" aria-pressed="${F.x[k] === i}">${v(c, i)}</button>`).join('')}</div>`;
 const ask = (h, k, arr, cls, v) => () => `<h1>${T(h)}</h1>${opts(k, arr, cls, v)}`; // tapping an answer moves on
@@ -241,7 +304,7 @@ const FLOWS = {
     lev('כמה קשה היה בסוף?', 'r1', HARD), x => ask(`ומה ש-{A} אמר, קרה?`, 'real', ['לא', 'קצת', 'כן'])(), ask('הצלחת בלי להחזיק, לנגב או לבדוק?', 'kept', ['כן', 'חלק מהזמן', 'הפעם לא']),
     x => {
       done(); if (x.kept === 0) l.ok++; S.climbs.push({ d: ymd(), id, who: x.who, fear: x.fear, r0: V[x.r0], r1: V[x.r1], real: x.real, kept: x.kept }); today().climb = 1;
-      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1)); S.x2 = 0; save();
+      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1)); { const u = Object.values(S.buys).find(v => v.c && !v.u); if (u) u.u = 1; sums(S) } save();
       return yay(l.ok === 3 && x.kept === 0 ? 'האתגר הזה שלך!' : 'איזה אומץ!', l.ok >= 3 ? 'אפשר לעבור לאתגר הבא.' : x.kept === 2 ? 'לנסות זה האימון. בפעם הבאה אפשר קצר יותר.' : x.real === 0 ? '{A} אמר שיקרה משהו, וזה לא קרה.' : x.r1 < x.r0 ? 'בסוף זה היה קל יותר מאשר בהתחלה.' : 'היה קשה, ועשית את זה בכל זאת.', c);
     }], {}, 'climb' + id);
   },
@@ -265,6 +328,11 @@ const FLOWS = {
     open([...Q.map(q => x => { x.ok = 1 - q[1]; x.why = q[2]; x.q = null; x.qok = 0; F.once = 1; return `<h1>עובדה או אזעקה?</h1><p class="say big">"${q[0]}"</p>${opts('q', ['עובדה', 'אזעקה'], 'duo')}<p class="box" id="fb" hidden aria-live="polite"></p>${end('הבא', true)}` }), () => { done(); return yay('בלש אמיתי', 'בפעם הבאה תשאל: עובדה או אזעקה?', win('שיחקתי עובדה או אזעקה', 5, 'sort')) }]);
   },
   breath() { open([() => { F.after = () => { const s = Date.now(); tick = setInterval(() => { const t = (Date.now() - s) / 1e3, c = t % 10, e = $('#br'); if (!e) return; e.textContent = t > 60 ? 'יפה מאוד' : c < 4 ? 'שואפים' : 'נושפים לאט'; $('#bc').setAttribute('r', c < 4 ? 40 + c / 4 * 45 : 85 - (c - 4) / 6 * 45); if (t > 60) stop() }, 50) }; return `<div class="cen"><svg viewBox="0 0 200 200" width="260" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="#e4f6ff"/><circle id="bc" cx="100" cy="100" r="40" fill="#5cc3f2"/></svg><h1 id="br">שואפים</h1></div>${end('סיום')}` }]) },
+  cough() {
+    open([...COUGH.map((t, i) => card(t, 'הלאה', i ? 2 : 1)),
+    x => { x.ok = 1; x.why = 'בדיוק. שיעול רחוק הוא רק רעש ברקע.'; return `<h1>מישהו השתעל רחוק, ואתה באמצע לאכול. מה עושים?</h1>${opts('q', ['בודקים את האוכל', 'ממשיכים לאכול', 'מחליפים צלחת'])}<p class="box" id="fb" aria-live="polite" hidden></p>${end('הלאה', true)}` },
+    () => { done(); S.at.cough = 1; today().cough = 1; return yay('שיעול? ממשיכים!', 'בפעם הבאה שזה קורה, תנסה. ואז תלחץ על "הצלחתי!"', win('למדתי להתעלם משיעול רחוק', 10, 'cough')) }], {}, 'cough');
+  },
   labs() { open([() => `<h1>איזה ניסוי?</h1><div class="opts">${LABS.map(l => `<button data-a="lab:${l[0]}">${l[1]}</button>`).join('')}</div>`]) },
   lab(id) {
     const l = LABS.find(a => a[0] === id);
@@ -345,45 +413,52 @@ const ACT = {
   easier(id) { const l = S.ladder.find(a => a.id === id); l.r = Math.min(9, l.r + 2); S.draft = null; save(); const s = suggest(); if (s && s.id !== id) FLOWS.climb(s.id); else { close(); say('בסדר גמור. אפשר גם מחר.') } },
   rerate(id) { open([lev('כמה זה קשה?', 'r', HARD), x => { S.ladder.find(a => a.id === id).r = V[x.r]; F.fin = 1; save(); return yay('שיניתי', 'האתגרים מסודרים מהקל לקשה.') }]) },
   washyes() { open([card('אז שוטפים פעם אחת, עם סבון, בערך 20 שניות. וזהו.', 'שטפתי')]) }, washno() { FLOWS.delay() },
-  delstep(id) { S.ladder = S.ladder.filter(a => a.id !== id); save(); close() },
-  buy(id) { const i = SHOP.find(a => a.id === id); if (has(id) || (id === 'x2' && S.x2)) return; if (coins() < i.p) return say(`חסרים עוד ${i.p - coins()} מטבעות`); S.spent += i.p; if (id === 'x2') S.x2 = 1; else { S.own.push(id); if (i.k !== 'game') S.eq[i.k] = id } save(); draw(); say(i.k === 'game' ? 'שלך! מחכה לך גם ב"הכלים שלי"' : 'שלך!') },
+  delstep(id) { S.gone[id] = 1; S.ladder = S.ladder.filter(a => a.id !== id); save(); close() },
+  buy(id) { const i = SHOP.find(a => a.id === id); if (has(id) || (id === 'x2' && S.x2)) return; if (coins() < i.p) return say(`חסרים עוד ${i.p - coins()} מטבעות`); spend(id === 'x2' ? 'x2:' + uid() : id, i.p, id === 'x2' ? 1 : 0); if (id !== 'x2') { S.own.push(id); if (i.k !== 'game') S.eq[i.k] = id } save(); draw(); say(i.k === 'game' ? 'שלך! מחכה לך גם ב"הכלים שלי"' : 'שלך!') },
   wear(id) { const i = SHOP.find(a => a.id === id); if (S.eq[i.k] === id) delete S.eq[i.k]; else S.eq[i.k] = id; save(); draw() },
-  prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); S.spent += p.p; save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.prizes.splice(i, 1); save(); draw() },
+  prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); spend('prize:' + p.i, p.p); save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.gone[S.prizes[i].i] = 1; S.prizes.splice(i, 1); save(); draw() },
   copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
-  restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
+  restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); page = uid(); got = null; seen = null; save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
   rename() { const n = $('#rn').value.trim(); if (n) { S.al.n = n; save(); close() } },
-  wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
+  wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); page = uid(); got = null; seen = null; snap = softs(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.a.split(':'); if (k !== 'wipe') wipeAsk = 0; if (ACT[k]) ACT[k](...a, b); else FLOWS[k]?.(...a) });
 document.addEventListener('input', e => { const k = e.target.dataset.f; if (k && F) { F.x[k] = e.target.value.trim() ? e.target.value : ''; refresh() } });
 document.addEventListener('change', e => { const [k, v] = (e.target.dataset.c || '').split(':'); if (k === 'ask') S.ask[v] = e.target.checked; else if (k === 'help') S.help = e.target.checked ? [...S.help, +v] : S.help.filter(i => i !== +v); else return; save() });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && F && S.on) ACT.close() });
-let day = ymd(); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pushT) send(); backup() } else if (ymd() !== day) { day = ymd(); if (!F) draw() } });
+let day = ymd(); document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (pushT) send();
+    // Last chance before the phone may close the page. Safe to send blind: the sheet refuses if another device wrote since we last read it.
+    if (API && S.on && S.id && seen !== null && (backT || busy)) post(got ? merge(S, got) : S, true).catch(() => { });
+    return;
+  }
+  if (ymd() !== day) { day = ymd(); if (!F) draw() }
+  if (Date.now() - asked > 15e3) sync();
+});
+// The same game in another tab of this browser.
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || !S.on) return; try { const g = load(JSON.parse(e.newValue)); if (!g.on || g.id !== S.id) return; got = got ? merge(got, g) : g; if (adopt()) draw() } catch { } });
 
 /* ---------- start ---------- */
 const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); return r.ok && r.state?.on ? load(r.state) : null };
-const keep = r => { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } sent = S.t; cloud = true };
+const keep = r => { S = r; page = uid(); got = null; seen = r.t; snap = softs(); store(); cloud = true };
 const boot = async d => {
   if (SCREENS[d?.scr]) scr = d.scr; draw(); const h = location.hash.slice(1), link = API && /^[0-9a-f]{32}$/.test(h) ? h : '';
-  if (S.on) { // same game on two devices: the one with more coins wins
-    if (!API) return; if (!S.id) return save(); history.replaceState(null, '', '#' + S.id);
-    try { const r = await fetchGame(S.id); if (r && (r.pts > S.pts || (r.pts === S.pts && r.t > S.t))) { keep(r); if (!F) draw() } else if (r && r.t === S.t) { sent = S.t; cloud = true } } catch { }
-    return backup();
-  }
+  if (S.on) { if (!API) return; if (!S.id) return save(); history.replaceState(null, '', '#' + S.id); return sync() }
   if (!link) return open(ONB);
   const ask4 = r => open([() => `<div class="cen">${pal(2, 200, r.al.c, r.eq)}<h1>מצאתי משחק שמור!</h1><p class="say">${esc(r.al.n)}, רמה ${r.lvl}</p></div><div class="end"><button class="go" data-a="resume">להמשיך</button><button data-a="fresh">זה לא שלי, משחק חדש</button></div>`], { r });
   const look = async () => { open([() => `<div class="cen">${pal(0, 200)}<h1>רגע, מחפש את המשחק שלך</h1></div>`]); try { const r = await fetchGame(link); if (r) ask4(r); else ACT.fresh() } catch { open([() => `<div class="cen">${pal(0, 200)}<h1>אין חיבור לאינטרנט</h1><p class="say">המשחק שלך שמור. צריך אינטרנט כדי להביא אותו.</p></div><div class="end"><button class="go" data-a="retry">לנסות שוב</button><button data-a="fresh">משחק חדש</button></div>`]) } };
   ACT.retry = look; look();
 };
-addEventListener('online', () => backup());
+addEventListener('online', () => sync());
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ scr })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
-// Signed-in viewers also get a private copy that follows them between devices. The copy with more successes wins.
+// Signed-in viewers also get a private copy that follows them between devices. Copies are joined.
 (async () => {
   if (!window.claude?.use) return;
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
   const id = await user.id(); if (!id) return;
   const doc = db.doc('data/users/' + id + '/state'), s = await doc.get(); if (s.metadata?.fromCache) return;
-  if (s.exists) { const r = load(JSON.parse(s.data().json)); if (r.on && (!S.on || r.pts > S.pts || (r.pts === S.pts && r.t > S.t))) { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } if (F?.steps === ONB) close(); else if (!F) draw() } }
+  if (s.exists) { const r = load(JSON.parse(s.data().json)); if (r.on && !S.on) { S = r; page = uid(); snap = softs(); store(); if (F?.steps === ONB) close(); else if (!F) draw() } else if (r.on) { got = r; if (adopt()) draw() } }
   remote = doc; if (S.on) send();
 })().catch(() => { });
 }
