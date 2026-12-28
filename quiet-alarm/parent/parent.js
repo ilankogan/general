@@ -28,8 +28,8 @@ const read = (s, D, t) => {
 
   const has = Object.keys(d).length || log.length;
   if (!has) {
-    let gap = 0; while (gap < 30 && !days[add(D, -gap)]) gap++;
-    R.head = R.red.length ? 'יש משהו שצריך תשומת לב' : D === t ? 'הוא עוד לא נכנס היום' : 'לא היה אימון ביום הזה'; R.mean.push(gap >= 3 ? 'עברו כמה ימים בלי אימון. זה קורה, ולא מוחק את מה שכבר הצליח.' : 'יום בלי אימון הוא חלק רגיל מהדרך.');
+    let gap = 0; while (gap < 30 && !days[add(D, -gap)]) gap++; if (!Object.keys(days).some(x => x < D)) gap = -1; // nothing before this day
+    R.head = R.red.length ? 'יש משהו שצריך תשומת לב' : D === t ? 'הוא עוד לא נכנס היום' : 'לא היה אימון ביום הזה'; R.mean.push(gap < 0 ? 'עוד אין מה לסכם. הסיכום יתחיל אחרי האימון הראשון שלו.' : gap >= 3 ? 'עברו כמה ימים בלי אימון. זה קורה, ולא מוחק את מה שכבר הצליח.' : 'יום בלי אימון הוא חלק רגיל מהדרך.');
     R.act = gap >= 3 ? { t: 'הזמנה אחת קצרה, בלי לחץ', say: 'בא לך שנעשה יחד תרגיל אחד קצר?', no: 'לא להזכיר שוב ושוב, ולא לקחת משהו בגלל שלא התאמן.' } : { none: 1 };
     return R;
   }
@@ -82,7 +82,7 @@ globalThis.readDay = read; // for tests
 
 /* ---------- screen ---------- */
 let S = null, D = ymd(new Date()), id = '', busy = 0;
-const door = m => { el.innerHTML = `<h1>דף להורים</h1><section><p>כאן רואים סיכום של כל יום: מה הילד עשה, מה זה אולי אומר, ואם כדאי לדבר איתו.</p><p>מדביקים כאן את המזהה של המשחק שלו: בגיליון הגיבוי, עמודה A. אפשר להדביק גם את הקישור האישי שלו.</p><input id="k" dir="ltr" autocomplete="off" aria-label="מזהה או קישור אישי"><button class="main" data-a="open">לפתוח</button>${m ? `<p role="alert"><b>${m}</b></p>` : ''}</section>` };
+const door = m => { el.innerHTML = `<h1>דף להורים</h1><section><p>כאן רואים סיכום של כל יום: מה הילד עשה, מה זה אולי אומר, ואם כדאי לדבר איתו.</p><p>מדביקים כאן את הקישור האישי שלו.</p><input id="k" dir="ltr" autocomplete="off" aria-label="הקישור האישי"><button class="main" data-a="open">לפתוח</button>${m ? `<p role="alert"><b>${m}</b></p>` : ''}</section>` };
 const list = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 const draw = () => {
   const t = ymd(new Date()), r = read(S, D, t), d = S.days?.[D] || {}, C = (S.climbs || []).filter(c => c.d === D), wk = [...Array(14)].map((_, i) => add(t, i - 13)), u = new Date(S.t || 0);
@@ -105,13 +105,14 @@ const get = async () => {
   if (busy) return; busy = 1; if (!S) el.innerHTML = '<p>טוען את הסיכום...</p>';
   try {
     const r = await (await fetch(API + '?id=' + id)).json(); if (!r.ok) throw 0;
-    if (!r.state?.on) { S = null; door('לא מצאתי משחק עם המזהה הזה. כדאי להעתיק אותו שוב.') }
-    else { S = r.state; try { localStorage.setItem(KEY, id) } catch { } history.replaceState(null, '', '#' + id); draw() }
+    try { localStorage.setItem(KEY, id) } catch { } history.replaceState(null, '', '#' + id);
+    if (r.state?.on) { S = r.state; draw() }
+    else { S = null; el.innerHTML = '<h1>הוא עוד לא התחיל לשחק</h1><section><p>אחרי שהוא ייכנס לאפליקציה ויתחיל, הסיכום יופיע כאן.</p></section><button data-a="load">לבדוק שוב</button><button data-a="change">קישור אחר</button>' }
   } catch { if (S) alert('אין חיבור. מוצג הסיכום האחרון שנטען.'); else { el.innerHTML = '<section><p>לא הצלחתי להביא את הסיכום. אולי אין אינטרנט.</p><p><button class="main" data-a="load">לנסות שוב</button></p></section>' } }
   busy = 0;
 };
 const ACT = {
-  open() { const m = document.querySelector('#k').value.match(/[0-9a-f]{32}/); if (!m) return door('זה לא נראה כמו מזהה של משחק.'); id = m[0]; get() },
+  open() { const m = document.querySelector('#k').value.match(/[0-9a-f]{32}/); if (!m) return door('זה לא נראה כמו הקישור האישי. הוא נגמר בצירוף ארוך אחרי הסימן #.'); id = m[0]; get() },
   day(x) { D = x; draw(); scrollTo(0, 0) }, load: get,
   change() { S = null; id = ''; try { localStorage.removeItem(KEY) } catch { } history.replaceState(null, '', location.pathname); door() }
 };

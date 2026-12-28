@@ -454,7 +454,7 @@ const boot = async d => {
   if (S.on) { if (!API) return; if (!S.id) return save(); history.replaceState(null, '', '#' + S.id); return sync() }
   if (!link) return open(ONB);
   const ask4 = r => open([() => `<div class="cen">${pal(2, 200, r.al.c, r.eq)}<h1>מצאתי משחק שמור!</h1><p class="say">${esc(r.al.n)}, רמה ${r.lvl}</p></div><div class="end"><button class="go" data-a="resume">להמשיך</button><button data-a="fresh">זה לא שלי, משחק חדש</button></div>`], { r });
-  const look = async () => { open([() => `<div class="cen">${pal(0, 200)}<h1>רגע, מחפש את המשחק שלך</h1></div>`]); try { const r = await fetchGame(link); if (r) ask4(r); else ACT.fresh() } catch { open([() => `<div class="cen">${pal(0, 200)}<h1>אין חיבור לאינטרנט</h1><p class="say">המשחק שלך שמור. צריך אינטרנט כדי להביא אותו.</p></div><div class="end"><button class="go" data-a="retry">לנסות שוב</button><button data-a="fresh">משחק חדש</button></div>`]) } };
+  const look = async () => { open([() => `<div class="cen">${pal(0, 200)}<h1>רגע, מחפש את המשחק שלך</h1></div>`]); try { const r = await fetchGame(link); if (r) ask4(r); else { S.id = link; open(ONB) } } catch { open([() => `<div class="cen">${pal(0, 200)}<h1>אין חיבור לאינטרנט</h1><p class="say">המשחק שלך שמור. צריך אינטרנט כדי להביא אותו.</p></div><div class="end"><button class="go" data-a="retry">לנסות שוב</button><button data-a="fresh">משחק חדש</button></div>`]) } };
   ACT.retry = look; look();
 };
 addEventListener('online', () => sync());
