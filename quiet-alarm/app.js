@@ -96,7 +96,7 @@ const save = () => {
   if (API && !backT) backT = setTimeout(sync, 3000);
 };
 const today = () => S.days[ymd()] ??= {};
-const T = s => esc(String(s).replaceAll('{A}', S.al.n || 'האזעקה'));
+const T = s => esc(String(s).replace('{A} צפצף', '{A} צלצל').replace('עובדה או אזעקה', 'עובדה או פעמון').replaceAll('{A}', S.al.n || 'הפעמון'));
 const coins = () => Math.max(0, S.pts - S.spent); // two devices can spend the same coins before they meet
 const earn = c => { if (c) { S.n[page] = (S.n[page] || 0) + c; sums(S) } };
 const spend = (k, p, c) => { S.buys[k] = { p, ...(c && { c }) }; sums(S) };
@@ -215,7 +215,7 @@ const SCREENS = {
   },
   tool() {
     const G = SHOP.filter(i => i.k === 'game' && has(i.id));
-    return `${head('הכלים שלי', 'bag', 'איזה כלי יעזור עכשיו?')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('cough', 'מישהו השתעל רחוק?', '', '#ffe0b8')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או אזעקה?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
+    return `${head('הכלים שלי', 'bag', 'איזה כלי יעזור עכשיו?')}<div class="tiles">${tile('sos', 'קשה לי עכשיו', '', '#ffd3c9')}${tile('delay', 'לחכות רגע', 'בא לך לנגב או לירוק?', '#b8e6ff')}${tile('wash', 'לשטוף ידיים?', '', '#cdeeb0')}${tile('cough', 'מישהו השתעל רחוק?', '', '#ffe0b8')}${tile('breath', 'נשימה איטית', '', '#dccdff')}${G.map(i => tile('go:' + i.id, i.n, '', '#ffe58f')).join('')}${S.les >= 6 ? tile('sort', 'עובדה או פעמון?', '', '#ffc7de') : ''}${S.les >= 3 ? tile('labs', 'ניסויים', '', '#fff') : ''}${S.les ? tile('book', 'מה למדתי', '', '#fff') : ''}</div>`;
   },
   lad() {
     const o = [...S.ladder].sort((a, b) => a.r - b.r), now = o.filter(l => l.ok < 3), mine = o.filter(l => l.ok >= 3), c = l => `<button class="stp" data-a="step:${l.id}"><span>${T(l.x)}</span><span class="st" aria-label="${Math.min(3, l.ok)} מתוך 3">${[0, 1, 2].map(i => `<i class="${i < l.ok ? 'on' : ''}">${ic('star', 1)}</i>`).join('')}</span></button>`;
@@ -265,7 +265,7 @@ const unlock = () => { const g = flow.querySelector('.go'); if (g) g.disabled = 
 const timer = (sec, fn) => { const e = Date.now() + sec * 1e3, f = () => { const l = Math.max(0, Math.ceil((e - Date.now()) / 1e3)), c = $('.clock'); if (c) c.textContent = clock(l); if (!l) { stop(); fn?.() } }; tick = setInterval(f, 250); f() };
 
 const ONB = [
-  () => `<div class="cen">${pal(1, 230)}<h1>היי!</h1><p class="say">אני שומר עליך. לפעמים אני מצפצף סתם, בעיקר על הפה. בוא נתאמן ביחד, כמה דקות ביום.</p></div>${end('בוא')}`,
+  () => `<div class="cen">${pal(1, 230)}<h1>היי!</h1><p class="say">אני הפעמון הקטן שבמוח שלך. לפעמים אני מצלצל בטעות, בעיקר על הפה. בוא נתאמן ביחד, כמה דקות ביום.</p></div>${end('בוא')}`,
   x => `<div class="cen" id="pv">${pal(1, 96)}</div><h1>איך תקרא לי?</h1><div class="opts duo">${NAMES.map(n => `<button data-a="name:${n}">${n}</button>`).join('')}</div><input type="text" id="n" data-f="n" maxlength="14" placeholder="או שם שהמצאת" aria-label="שם אחר" value="${esc(x.n || '')}">${end('זה השם', need('n'))}`,
   x => `<div class="cen">${pal(2, 190)}</div><h1>${esc(x.n)}! ואיזה צבע?</h1><div class="clr">${COLORS.map((c, i) => `<button data-a="color:${i}" aria-label="צבע ${i + 1}" aria-pressed="${S.al.c === c}" style="background:${c}"></button>`).join('')}</div>${end('מתחילים', false, 'start')}`
 ];
@@ -279,7 +279,7 @@ const FLOWS = {
     ...(eat ? [ask('איך היה לאכול ולשתות?', 'eat', ['רגיל', 'קצת קשה', 'ממש קשה, או כואב'])] : []),
     x => {
       done(); Object.assign(today(), { mood: x.mood, loud: V[x.loud] }, x.eat != null && { eat: x.eat }); const c = win('סיפרתי איך היה היום', 5, 'check');
-      return x.eat === 2 ? `<h1>את זה מספרים למבוגר עוד היום</h1><p class="say">תראה להורה את המסך ותגיד: "היה לי ממש קשה לאכול או לשתות". כדאי שגם רופא יבדוק.</p>${end('אני הולך לספר')}` : yay('תודה שסיפרת', x.mood < 2 ? 'יש ימים כאלה. אני איתך.' : x.loud > 2 ? 'יום רועש. נבחר היום משהו קל.' : 'כיף לשמוע.', c);
+      return x.eat === 2 ? `<h1>את זה מספרים למבוגר עוד היום</h1><p class="say">תראה להורה את המסך ותגיד: "היה לי ממש קשה לאכול או לשתות". כדאי שגם רופא יבדוק.</p>${end('אני הולך לספר')}` : yay('תודה שסיפרת', x.mood < 2 ? 'יש ימים כאלה. אני איתך.' : x.loud > 2 ? 'יום לא קל. נבחר היום משהו קל.' : 'כיף לשמוע.', c);
     }], {}, 'check');
   },
   lesson(i = S.les, again) {
@@ -316,8 +316,8 @@ const FLOWS = {
   did() { open([ask('במה הצלחת?', 'w', DID), x => x.w === 5 ? `<h1>מה הצליח?</h1><input type="text" id="dx" data-f="x" maxlength="80" aria-label="מה הצליח" value="${esc(x.x || '')}">${end('לשמור', need('x'))}` : lev('כמה זה היה קשה?', 'h', HARD)(), x => { done(); const d = today(); d.did = (d.did || 0) + 1; return yay('כל הכבוד!', 'שמרתי לך כוכב.', win(x.w === 5 ? x.x.trim() : DID[x.w], d.did <= 6 ? 5 : 0)) }]) },
   sos() {
     const n = S.sos.filter(s => s.d === ymd()).length;
-    open([() => `<div class="cen">${pal(1, 170)}<h1>אני כאן</h1><p class="say">${T(n >= 4 ? 'כבר עשינו את זה היום כמה פעמים, ואתה מכיר את הדרך. רוצה לנסות הפעם לבד, בלי הטלפון?' : 'זה {A} שמצפצף. לא נעים, וזה עובר ומשתנה.')}</p></div>${end('בוא')}`, lev('כמה זה חזק?', 'a'), ask('תגיד לו בקול:', 't', TALKBACK), card('עכשיו בולעים פעם אחת, רגיל. ואומרים משהו בקול, אפילו רק "טוב".\n\nלא צריך לבדוק.', 'עשיתי'), lev('וכמה זה חזק עכשיו?', 'b'),
-    x => { done(); S.sos.push({ d: ymd(), a: V[x.a], b: V[x.b] }); return yay('עשית את זה', 'ועכשיו חוזרים למה שעשית קודם.', win('{A} צפצף, ואני המשכתי', 5, 'sos')) }]);
+    open([() => `<div class="cen">${pal(1, 170)}<h1>אני כאן</h1><p class="say">${T(n >= 4 ? 'כבר עשינו את זה היום כמה פעמים, ואתה מכיר את הדרך. רוצה לנסות הפעם לבד, בלי הטלפון?' : 'זה {A} שמצלצל. לא נעים, וזה עובר ומשתנה.')}</p></div>${end('בוא')}`, lev('כמה זה חזק?', 'a'), ask('תגיד לו בקול:', 't', TALKBACK), card('עכשיו בולעים פעם אחת, רגיל. ואומרים משהו בקול, אפילו רק "טוב".\n\nלא צריך לבדוק.', 'עשיתי'), lev('וכמה זה חזק עכשיו?', 'b'),
+    x => { done(); S.sos.push({ d: ymd(), a: V[x.a], b: V[x.b] }); return yay('עשית את זה', 'ועכשיו חוזרים למה שעשית קודם.', win('{A} צלצל, ואני המשכתי', 5, 'sos')) }]);
   },
   wash() { open([() => `<h1>אחד מאלה נכון עכשיו?</h1><div class="opts">${WASHOK.map(w => `<button data-a="washyes">${w}</button>`).join('')}<button data-a="washno" class="yes">${T('לא, זה {A}')}</button></div>`]) },
   delay() {
@@ -327,12 +327,12 @@ const FLOWS = {
   },
   sort() {
     const Q = [['יש לי רוק בפה', 1, 'לכולם יש, כל הזמן.'], ['אם אבלע, משהו נורא יקרה', 0, 'זאת נבואה, לא משהו שראית.'], ['כולם מסתכלים לי על הפה', 0, 'אי אפשר לדעת מה כולם עושים.'], ['כשמדברים יוצאות לפעמים טיפות', 1, 'וזה קורה לכולם.'], ['אני חייב להיות בטוח שהפה נקי', 0, 'אף אחד לא בטוח לגמרי, וזה בסדר.'], ['לא נעים לי עכשיו', 1, 'הרגשות שלך אמיתיים.']].sort(() => Math.random() - .5).slice(0, 5);
-    open([...Q.map(q => x => { x.ok = 1 - q[1]; x.why = q[2]; x.q = null; x.qok = 0; F.once = 1; return `<h1>עובדה או אזעקה?</h1><p class="say big">"${q[0]}"</p>${opts('q', ['עובדה', 'אזעקה'], 'duo')}<p class="box" id="fb" hidden aria-live="polite"></p>${end('הבא', true)}` }), () => { done(); return yay('בלש אמיתי', 'בפעם הבאה תשאל: עובדה או אזעקה?', win('שיחקתי עובדה או אזעקה', 5, 'sort')) }]);
+    open([...Q.map(q => x => { x.ok = 1 - q[1]; x.why = q[2]; x.q = null; x.qok = 0; F.once = 1; return `<h1>עובדה או פעמון?</h1><p class="say big">"${q[0]}"</p>${opts('q', ['עובדה', 'פעמון'], 'duo')}<p class="box" id="fb" hidden aria-live="polite"></p>${end('הבא', true)}` }), () => { done(); return yay('בלש אמיתי', 'בפעם הבאה תשאל: עובדה או פעמון?', win('שיחקתי עובדה או פעמון', 5, 'sort')) }]);
   },
   breath() { open([() => { F.after = () => { const s = Date.now(); tick = setInterval(() => { const t = (Date.now() - s) / 1e3, c = t % 10, e = $('#br'); if (!e) return; e.textContent = t > 60 ? 'יפה מאוד' : c < 4 ? 'שואפים' : 'נושפים לאט'; $('#bc').setAttribute('r', c < 4 ? 40 + c / 4 * 45 : 85 - (c - 4) / 6 * 45); if (t > 60) stop() }, 50) }; return `<div class="cen"><svg viewBox="0 0 200 200" width="260" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="#e4f6ff"/><circle id="bc" cx="100" cy="100" r="40" fill="#5cc3f2"/></svg><h1 id="br">שואפים</h1></div>${end('סיום')}` }]) },
   cough() {
     open([...COUGH.map((t, i) => card(t, 'הלאה', i ? 2 : 1)),
-    x => { x.ok = 1; x.why = 'בדיוק. שיעול רחוק הוא רק רעש ברקע.'; return `<h1>מישהו השתעל רחוק, ואתה באמצע לאכול. מה עושים?</h1>${opts('q', ['בודקים את האוכל', 'ממשיכים לאכול', 'מחליפים צלחת'])}<p class="box" id="fb" aria-live="polite" hidden></p>${end('הלאה', true)}` },
+    x => { x.ok = 1; x.why = 'בדיוק. שיעול רחוק הוא סתם משהו ברקע.'; return `<h1>מישהו השתעל רחוק, ואתה באמצע לאכול. מה עושים?</h1>${opts('q', ['בודקים את האוכל', 'ממשיכים לאכול', 'מחליפים צלחת'])}<p class="box" id="fb" aria-live="polite" hidden></p>${end('הלאה', true)}` },
     () => { done(); S.at.cough = 1; today().cough = 1; return yay('שיעול? ממשיכים!', 'בפעם הבאה שזה קורה, תנסה. ואז תלחץ על "הצלחתי!"', win('למדתי להתעלם משיעול רחוק', 10, 'cough')) }], {}, 'cough');
   },
   labs() { open([() => `<h1>איזה ניסוי?</h1><div class="opts">${LABS.map(l => `<button data-a="lab:${l[0]}">${l[1]}</button>`).join('')}</div>`]) },
@@ -348,7 +348,7 @@ const FLOWS = {
     x => {
       done(); if (x.y != null) S.why = [x.y]; const a = [0, 1, 2, 3, 4].map(i => x['w' + i]), s = a.reduce((m, v) => m + v), p = S.weeks.at(-1); S.weeks.push({ d: ymd(), s, a }); today().week = 1; const c = win('סיימתי שבוע שלם', 15, 'week');
       if (x.safe) return `<h1>${x.safe === 1 ? 'טוב שסיפרת' : 'בסדר לא לענות כאן'}</h1><p class="say">${x.safe === 1 ? 'עכשיו הולכים להורה או למבוגר אחר ואומרים: "יש לי מחשבות לפגוע בעצמי, ואני צריך עזרה".' : 'אם יש משהו כזה, מספרים עוד היום למבוגר שסומכים עליו.'}\n\nאני לא יכול לספר במקומך. אפשר לדבר עם ער"ן בכל שעה, בלי להגיד שם. בסכנה מתקשרים ל-101.</p><div class="end"><a class="go" href="tel:1201">להתקשר ל-1201</a><button data-a="next">הבנתי</button></div>`;
-      return yay(!p ? 'שבוע ראשון!' : s < p.s ? 'השבוע היה שקט יותר' : s === p.s ? 'כמו בשבוע שעבר' : 'היה שבוע רועש', (s >= 10 ? 'זה תופס עכשיו הרבה מקום. כדאי להראות להורים את "הדף שלי לפגישה" וללכת יחד למישהו שמבין בזה.' : 'נבדוק שוב בעוד שבוע.'), c);
+      return yay(!p ? 'שבוע ראשון!' : s < p.s ? 'השבוע היה שקט יותר' : s === p.s ? 'כמו בשבוע שעבר' : 'היה שבוע פחות קל', (s >= 10 ? 'זה תופס עכשיו הרבה מקום. כדאי להראות להורים את "הדף שלי לפגישה" וללכת יחד למישהו שמבין בזה.' : 'נבדוק שוב בעוד שבוע.'), c);
     }], {}, 'week');
   },
   me() { open([ONB[1], x => ONB[2](x).replace('data-a="start"', 'data-a="mesave"').replace('מתחילים', 'לשמור')], { n: S.al.n }) },
@@ -388,7 +388,7 @@ const FLOWS = {
 };
 const report = () => {
   const d7 = [...Array(7)].map((_, i) => S.days[back(i)]).filter(Boolean), l = d7.map(d => d.loud).filter(v => v != null), w = S.weeks.at(-1), f = S.weeks[0], N = S.al.n, A = s => s.replaceAll('{A}', N);
-  const c = S.climbs.filter(x => since(x.d) < 14), q = TEAM.flatMap((t, i) => t[3].filter((_, j) => S.ask[i + '-' + j]).map(x => '• ' + t[0] + ': ' + x)), out = ['תאריך: ' + nice(ymd()), 'השם שנתתי לאזעקה: ' + N];
+  const c = S.climbs.filter(x => since(x.d) < 14), q = TEAM.flatMap((t, i) => t[3].filter((_, j) => S.ask[i + '-' + j]).map(x => '• ' + t[0] + ': ' + x)), out = ['תאריך: ' + nice(ymd()), 'השם שנתתי לפעמון: ' + N];
   out.push(l.length ? `כמה זה הפריע השבוע, בממוצע: ${(l.reduce((a, b) => a + b) / l.length).toFixed(1)} מתוך 10 (ימים שסימנתי: ${l.length})` : 'עוד אין סימונים מהשבוע האחרון', `הצלחות השבוע: ${d7.reduce((a, d) => a + (d.s || 0), 0)}`);
   if (w) { out.push('', `סיכום שבועי אחרון (${nice(w.d)}): ${w.s} מתוך 20` + (f !== w ? `. בהתחלה (${nice(f.d)}): ${f.s}` : '')); w.a.forEach((v, i) => out.push('• ' + A(WEEK[i][0]) + ' ' + WEEK[i][1][v])) }
   const ea = d7.filter(d => d.eat > 0).length; if (ea) out.push(`ימים שהיה קשה לאכול או לשתות: ${ea}`);
