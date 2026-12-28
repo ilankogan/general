@@ -440,7 +440,7 @@ let day = ymd(); document.addEventListener('visibilitychange', () => {
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || !S.on) return; try { const g = load(JSON.parse(e.newValue)); if (!g.on || g.id !== S.id) return; got = got ? merge(got, g) : g; if (adopt()) draw() } catch { } });
 
 /* ---------- start ---------- */
-const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); return r.ok && r.state?.on ? load(r.state) : null };
+const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); return r.ok && r.state?.on ? load({ ...r.state, id }) : null };
 const keep = r => { S = r; page = uid(); got = null; seen = r.t; snap = softs(); store(); cloud = true };
 const boot = async d => {
   if (SCREENS[d?.scr]) scr = d.scr; draw(); const h = location.hash.slice(1), link = API && /^[0-9a-f]{32}$/.test(h) ? h : '';
