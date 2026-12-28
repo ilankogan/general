@@ -50,3 +50,6 @@ input[type=text],textarea{width:100%;min-height:56px;padding:12px 16px;border:2p
 .nm,.nm:active{background:none;padding:0;display:grid;justify-items:center;gap:2px}.nm b{background:#fff;border-radius:20px;padding:6px 16px;min-height:44px;display:flex;align-items:center;gap:8px;font-size:20px}.nm b svg{width:18px;height:18px;color:var(--soft)}
 .mate{display:flex;align-items:center;gap:10px;background:none;padding:0;text-align:start;font-weight:400}.mate svg{flex:none}.mate span{background:#fff;border-radius:22px;padding:10px 16px;line-height:1.35}.mate b{display:block}#flow .row>.pal{flex:none;margin-block:-6px}
 #pv+h1{margin-block:0!important}#pv+h1+.opts button{min-height:54px}
+
+.bon{background:#fff3c4;border-radius:16px;padding:8px 14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.dots{align-items:center}
+.dots>b{background:#fff;color:var(--ink);border-radius:18px;padding:3px 10px;font-size:16px}

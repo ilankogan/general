@@ -106,9 +106,13 @@ const say = m => { const t = $('#toast'); t.textContent = m; t.className = 'on';
 /* ---------- successes, coins, levels ---------- */
 let gifts = [];
 // Every success is logged for its day. `once` pays coins only the first time that day.
-const win = (x, c, once) => {
+// A daily challenge (dly) adds a bonus each time it pays, and finishing all of today's adds a big one with its own star.
+const BON = 5, ALL = 20; let extra = [];
+const win = (x, c, once, dly) => {
   const d = today(); if (once) { if (d['p_' + once]) c = 0; d['p_' + once] = 1 }
-  S.log.push({ d: ymd(), x, c }); d.s = (d.s || 0) + 1; earn(c);
+  const b = dly && c ? BON : 0; extra = b ? [['בונוס אתגר', b]] : [];
+  S.log.push({ d: ymd(), x, c: c + b }); d.s = (d.s || 0) + 1; earn(c + b);
+  if (dly && !d.all && plan().every(p => p.on)) { d.all = 1; extra.push(['סיימת את כל האתגרים של היום!', ALL]); S.log.push({ d: ymd(), x: 'סיימתי את כל האתגרים של היום', c: ALL }); d.s++; earn(ALL) }
   levels(); save(); return c;
 };
 const levels = () => {
@@ -173,7 +177,7 @@ const plan = () => {
   const les = { k: 'lesson', on: d.les, b: 'יש לי משהו קטן להראות לך', c: 10 }, talk = { k: 'talk', on: d.talk, b: 'בוא נשחק. מדברים בקול!', c: 10 };
   if (d.week || weekDue()) P.push({ k: 'week', on: d.week, b: 'עבר שבוע! בוא נראה מה השתנה', c: 15 });
   else if (d.cough || (n >= 1 && !S.at.cough)) P.push({ k: 'cough', on: d.cough, b: 'מישהו השתעל רחוק? יש לי טריק', c: 10 });
-  else if (S.les < 24 && (n < 3 || n % 2 === 0)) P.push(les); else P.push(talk);
+  else if (d.les || (S.les < 24 && (n < 3 || n % 2 === 0))) P.push(les); else P.push(talk);
   if (n === 1 || n === 2) P.push(talk);
   if (n >= 2 && s) P.push({ k: 'climb:' + s.id, on: d.climb, b: 'אתגר קטן: ' + s.x, c: 20 });
   return P;
@@ -190,12 +194,12 @@ const SCREENS = {
     const P = plan(), nx = P.find(p => !p.on), n = (S.days[ymd()] || {}).s || 0;
     return `<div class="home">${world()}<div class="top"><button class="pill" data-a="to:shop" aria-label="החנות, ${coins()} מטבעות">${coin(coins())}</button><button class="pill lv" data-a="to:way" aria-label="רמה ${S.lvl}"><span>רמה ${S.lvl}</span><i><u style="width:${S.pts % 100}%"></u></i></button><button class="rnd" data-a="to:bag" aria-label="התיק שלי">${ic('bag')}</button></div>
     <div class="mid"><h1 class="bub" tabindex="-1">${nx ? T(nx.b) : n ? `זהו להיום! הצלחת ב-${n} דברים` : 'זהו להיום!'}</h1><button class="nm" data-a="me" aria-label="${esc(S.al.n)}, לשנות שם או צבע">${pal(nx ? 1 : 2, 210)}<b>${esc(S.al.n)} ${ic('pen')}</b></button></div>
-    <div class="bot"><div class="dots" role="img" aria-label="${P.filter(p => p.on).length} מתוך ${P.length}">${P.map(p => `<span class="${p.on ? 'on' : ''}">${ic('star', 1)}</span>`).join('')}</div>
+    <div class="bot"><div class="dots" role="img" aria-label="${P.filter(p => p.on).length} מתוך ${P.length}">${P.map(p => `<span class="${p.on ? 'on' : ''}">${ic('star', 1)}</span>`).join('')}${nx ? `<b aria-label="בונוס ${ALL} מטבעות על כולם">${coin('+' + ALL)}</b>` : ''}</div>
     <button class="go" data-a="${nx ? nx.k : 'to:way'}">${nx ? (P[0].on ? 'ממשיכים' : 'מתחילים') : 'לראות את ההצלחות שלי'}</button>
     <div class="two"><button data-a="did">הצלחתי!</button><button data-a="sos">קשה לי עכשיו</button></div></div></div>`;
   },
   bag() {
-    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד. ההורים יכולים לראות סיכום.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, גם אם מחליפים טלפון.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
   },
   way() {
     const base = new Date(); base.setDate(base.getDate() - base.getDay() - wk * 7);
@@ -226,7 +230,7 @@ const SCREENS = {
     <details><summary>המשפחה שלי</summary><p>מה יעזור לך? סמן ותראה להם.</p>${HELPERS.map((h, i) => `<label class="ck"><input type="checkbox" data-c="help:${i}" ${S.help.includes(i) ? 'checked' : ''}><span>${h}</span></label>`).join('')}</details>
     ${TEAM.map((t, i) => `<details><summary>${t[0]}</summary><p>${t[2]}</p><b>מה בא לך לשאול?</b>${t[3].map((q, j) => `<label class="ck"><input type="checkbox" data-c="ask:${i}-${j}" ${S.ask[i + '-' + j] ? 'checked' : ''}><span>${q}</span></label>`).join('')}</details>`).join('')}
     <button data-a="report">הדף שלי לפגישה</button>
-    <section class="box"><h2>מתי מספרים למבוגר עוד היום?</h2><p>כשקשה לאכול או לשתות, כשכואב לבלוע, כשנחנקים או משתעלים בבליעה, או כשהכול נהיה קשה מאוד פתאום.</p><p>יש מחשבות לפגוע בעצמך? מספרים למבוגר עכשיו. אפשר גם לדבר עם ער"ן, בלי להגיד שם: <a href="tel:1201"><b>1201</b></a>. בסכנה או כשקשה לנשום: <a href="tel:101"><b>101</b></a>.</p><p class="soft">${API ? 'ההורים יכולים לראות סיכום, אבל לא מקבלים הודעה. ' : 'האפליקציה לא שולחת הודעות לאף אחד. '}צריך לספר בעצמך.</p></section>`;
+    <section class="box"><h2>מתי מספרים למבוגר עוד היום?</h2><p>כשקשה לאכול או לשתות, כשכואב לבלוע, כשנחנקים או משתעלים בבליעה, או כשהכול נהיה קשה מאוד פתאום.</p><p>יש מחשבות לפגוע בעצמך? מספרים למבוגר עכשיו. אפשר גם לדבר עם ער"ן, בלי להגיד שם: <a href="tel:1201"><b>1201</b></a>. בסכנה או כשקשה לנשום: <a href="tel:101"><b>101</b></a>.</p><p class="soft">האפליקציה לא שולחת הודעות לאף אחד. צריך לספר בעצמך.</p></section>`;
   }
 };
 const draw = top => { app.className = 's-' + scr; app.innerHTML = S.on ? SCREENS[scr]() : ''; if (top) { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }) } };
@@ -236,7 +240,7 @@ let F = null, tick = 0;
 const stop = () => { clearInterval(tick); tick = 0 };
 // k = a name under which an unfinished flow is kept and later resumed on the same day
 const open = (steps, x = {}, k) => {
-  F = { steps, i: 0, x, k }; const d = S.draft; if (k && d?.k === k && d.d === ymd() && d.i < steps.length) { F.i = d.i; F.x = { ...x, ...d.x } }
+  extra = []; F = { steps, i: 0, x, k }; const d = S.draft; if (k && d?.k === k && d.d === ymd() && d.i < steps.length) { F.i = d.i; F.x = { ...x, ...d.x } }
   flow.hidden = false; app.inert = true; show();
 };
 const close = () => { stop(); F = null; flow.hidden = true; flow.innerHTML = ''; app.inert = false; if (adopt() && !backT) backT = setTimeout(sync, 3000); draw(); if (gifts.length) gift() };
@@ -258,7 +262,7 @@ const LV = ['בכלל לא', 'קצת', 'בינוני', 'הרבה', 'ממש הר�
 const lev = (h, k, w = LV) => ask(h, k, w, 'faces', (t, i) => face(4 - i) + `<span>${t}</span>`);
 const need = (...k) => { F.need = k; return !k.every(q => F.x[q] != null && F.x[q] !== '') };
 const refresh = () => { if (F.need) { const g = flow.querySelector('.go'); if (g) g.disabled = !F.need.every(q => F.x[q] != null && F.x[q] !== '') } };
-const yay = (t, p, c) => `<div class="cen">${pal(2, 200)}<h1>${T(t)}</h1><p>${T(p)}</p>${c ? `<p class="big">${coin('+' + c)}</p>` : ''}</div>${end('יופי')}`;
+const yay = (t, p, c) => `<div class="cen">${pal(2, extra.length > 1 ? 130 : 200)}<h1>${T(t)}</h1><p>${T(p)}</p>${c ? `<p class="big">${coin('+' + c)}</p>` : ''}${extra.splice(0).map(([l, n]) => `<p class="bon">${l} ${coin('+' + n)}</p>`).join('')}</div>${end('יופי')}`;
 const card = (t, b = 'הלאה', m = 1) => () => `<div class="cen">${pal(m, 150)}<p class="say">${T(t)}</p></div>${end(b)}`;
 const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 const unlock = () => { const g = flow.querySelector('.go'); if (g) g.disabled = false };
@@ -275,10 +279,10 @@ const SILLY = ['ברווז', 'רובוט', 'זמר אופרה', 'קריין כד
 const FLOWS = {
   check() {
     const eat = used() % 3 === 0;
-    open([...(API && !S.at.par ? [card('לפני שמתחילים, חשוב לי שתדע: ההורים שלך יכולים לראות סיכום של מה שעשית וסימנת כאן.\n\nזה לא ציון. ככה הם יודעים מתי לעזור.', 'הבנתי')] : []), ask('איך היה לך היום?', 'mood', ['ממש לא טוב', 'לא משהו', 'ככה ככה', 'טוב', 'מעולה'], 'faces', (t, i) => face(i) + `<span>${t}</span>`), lev('כמה {A} הפריע היום?', 'loud'),
+    open([ask('איך היה לך היום?', 'mood', ['ממש לא טוב', 'לא משהו', 'ככה ככה', 'טוב', 'מעולה'], 'faces', (t, i) => face(i) + `<span>${t}</span>`), lev('כמה {A} הפריע היום?', 'loud'),
     ...(eat ? [ask('איך היה לאכול ולשתות?', 'eat', ['רגיל', 'קצת קשה', 'ממש קשה, או כואב'])] : []),
     x => {
-      done(); if (API) S.at.par ||= Date.now(); Object.assign(today(), { mood: x.mood, loud: V[x.loud] }, x.eat != null && { eat: x.eat }); const c = win('סיפרתי איך היה היום', 5, 'check');
+      done(); Object.assign(today(), { mood: x.mood, loud: V[x.loud] }, x.eat != null && { eat: x.eat }); const c = win('סיפרתי איך היה היום', 5, 'check', 1);
       return x.eat === 2 ? `<h1>את זה מספרים למבוגר עוד היום</h1><p class="say">תראה להורה את המסך ותגיד: "היה לי ממש קשה לאכול או לשתות". כדאי שגם רופא יבדוק.</p>${end('אני הולך לספר')}` : yay('תודה שסיפרת', x.mood < 2 ? 'יש ימים כאלה. אני איתך.' : x.loud > 2 ? 'יום לא קל. נבחר היום משהו קל.' : 'כיף לשמוע.', c);
     }], {}, 'check');
   },
@@ -286,12 +290,12 @@ const FLOWS = {
     const l = CAMPS[Math.floor(i / 3)].l[i % 3];
     open([...l[1].split('\n\n').map((t, j) => () => `<div class="cen">${pal(j % 2 ? 2 : 1, 130)}${j ? '' : `<h1>${T(l[0])}</h1>`}<p class="say">${T(t)}</p></div>${end('הלאה')}`),
     x => { x.ok = l[4]; x.why = l[5]; return `<h1>${T(l[2])}</h1>${opts('q', l[3])}<p class="box" id="fb" aria-live="polite" hidden></p>${end('הלאה', true)}` },
-    () => { done(); let c = 0; if (!again) { S.les++; today().les = 1; c = win('למדתי: ' + l[0], 10, 'les') } return yay(S.les === 24 && !again ? 'סיימת את כל השיעורים!' : 'עכשיו אתה יודע', again ? 'טוב להיזכר.' : 'עוד צעד קטן.', c) }], {}, again ? '' : 'lesson' + i);
+    () => { done(); let c = 0; if (!again) { S.les++; today().les = 1; c = win('למדתי: ' + l[0], 10, 'les', 1) } return yay(S.les === 24 && !again ? 'סיימת את כל השיעורים!' : 'עכשיו אתה יודע', again ? 'טוב להיזכר.' : 'עוד צעד קטן.', c) }], {}, again ? '' : 'lesson' + i);
   },
   talk() {
     const kind = S.talks % 3, lv = Math.min(3, Math.floor(S.talks / 6));
     const tip = ['אפשר לשתות לגימה לפני שמתחילים.', 'היום מתחילים בלי מים.', 'היום עונים במשפט שלם.', 'היום משחקים מול מישהו, או מול מראה.'][lv];
-    const fin = x => { done(); S.talks++; today().talk = 1; return yay('הקול שלך עבד!', 'דיברת עם הפה בדיוק כמו שהוא.', win(kind ? 'דיברתי בקול במשחק' : `עניתי בקול על ${x.v || 0} שאלות`, 10, 'talk')) };
+    const fin = x => { done(); S.talks++; today().talk = 1; return yay('הקול שלך עבד!', 'דיברת עם הפה בדיוק כמו שהוא.', win(kind ? 'דיברתי בקול במשחק' : `עניתי בקול על ${x.v || 0} שאלות`, 10, 'talk', 1)) };
     const go = t => card(t + '\n\nבולעים פעם אחת רגיל, ומדברים. ' + tip, 'מוכן');
     const mix = a => [...a].sort(() => Math.random() - .5);
     if (kind === 0) open([go('אני שואל, אתה עונה בקול.'), ...mix(QUESTIONS).slice(0, 5).map(t => () => { F.once = 1; return `<div class="cen">${pal(2, 120)}<p class="say big">${t}</p></div><div class="end"><button class="go" data-a="ans:1">עניתי בקול</button><button data-a="ans:0">הפעם לא יצא</button></div>` }), fin]);
@@ -306,7 +310,7 @@ const FLOWS = {
     lev('כמה קשה היה בסוף?', 'r1', HARD), x => ask(`ומה ש-{A} אמר, קרה?`, 'real', ['לא', 'קצת', 'כן'])(), ask('הצלחת בלי להחזיק, לנגב או לבדוק?', 'kept', ['כן', 'חלק מהזמן', 'הפעם לא']),
     x => {
       done(); if (x.kept === 0) l.ok++; S.climbs.push({ d: ymd(), id, who: x.who, fear: x.fear, r0: V[x.r0], r1: V[x.r1], real: x.real, kept: x.kept }); today().climb = 1;
-      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1)); { const u = Object.values(S.buys).find(v => v.c && !v.u); if (u) u.u = 1; sums(S) } save();
+      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1), '', 1); { const u = Object.values(S.buys).find(v => v.c && !v.u); if (u) u.u = 1; sums(S) } save();
       return yay(l.ok === 3 && x.kept === 0 ? 'האתגר הזה שלך!' : 'איזה אומץ!', l.ok >= 3 ? 'אפשר לעבור לאתגר הבא.' : x.kept === 2 ? 'לנסות זה האימון. בפעם הבאה אפשר קצר יותר.' : x.real === 0 ? '{A} אמר שיקרה משהו, וזה לא קרה.' : x.r1 < x.r0 ? 'בסוף זה היה קל יותר מאשר בהתחלה.' : 'היה קשה, ועשית את זה בכל זאת.', c);
     }], {}, 'climb' + id);
   },
@@ -333,7 +337,7 @@ const FLOWS = {
   cough() {
     open([...COUGH.map((t, i) => card(t, 'הלאה', i ? 2 : 1)),
     x => { x.ok = 1; x.why = 'בדיוק. שיעול רחוק הוא סתם משהו ברקע.'; return `<h1>מישהו השתעל רחוק, ואתה באמצע לאכול. מה עושים?</h1>${opts('q', ['בודקים את האוכל', 'ממשיכים לאכול', 'מחליפים צלחת'])}<p class="box" id="fb" aria-live="polite" hidden></p>${end('הלאה', true)}` },
-    () => { done(); S.at.cough = 1; today().cough = 1; return yay('שיעול? ממשיכים!', 'בפעם הבאה שזה קורה, תנסה. ואז תלחץ על "הצלחתי!"', win('למדתי להתעלם משיעול רחוק', 10, 'cough')) }], {}, 'cough');
+    () => { done(); S.at.cough = 1; today().cough = 1; return yay('שיעול? ממשיכים!', 'בפעם הבאה שזה קורה, תנסה. ואז תלחץ על "הצלחתי!"', win('למדתי להתעלם משיעול רחוק', 10, 'cough', 1)) }], {}, 'cough');
   },
   labs() { open([() => `<h1>איזה ניסוי?</h1><div class="opts">${LABS.map(l => `<button data-a="lab:${l[0]}">${l[1]}</button>`).join('')}</div>`]) },
   lab(id) {
@@ -344,16 +348,16 @@ const FLOWS = {
   book() { open([() => `<h1>מה למדתי</h1><div class="opts">${CAMPS.flatMap(c => c.l).slice(0, S.les).map((l, i) => `<button data-a="read:${i}">${T(l[0])}</button>`).join('')}</div>`]) },
   week() {
     const q = WEEK.map((w, i) => ask(w[0], 'w' + i, w[1]));
-    open([...(S.why.length ? [] : [x => ask('מה הכי תרצה שיהיה קל יותר?', 'y', WHYS)()]), ...q, () => `<h1>היו לך השבוע מחשבות לפגוע בעצמך?</h1>${API ? '<p>גם ההורים שלך יכולים לראות את התשובה הזאת, כדי שיוכלו לעזור.</p>' : ''}${opts('safe', ['לא', 'כן', 'לא רוצה לענות'])}`,
+    open([...(S.why.length ? [] : [x => ask('מה הכי תרצה שיהיה קל יותר?', 'y', WHYS)()]), ...q, ask('היו לך השבוע מחשבות לפגוע בעצמך?', 'safe', ['לא', 'כן', 'לא רוצה לענות']),
     x => {
-      done(); if (x.y != null) S.why = [x.y]; const a = [0, 1, 2, 3, 4].map(i => x['w' + i]), s = a.reduce((m, v) => m + v), p = S.weeks.at(-1); S.weeks.push({ d: ymd(), s, a, safe: x.safe }); today().week = 1; const c = win('סיימתי שבוע שלם', 15, 'week');
-      if (x.safe) return `<h1>${x.safe === 1 ? 'טוב שסיפרת' : 'בסדר לא לענות כאן'}</h1><p class="say">${x.safe === 1 ? 'עכשיו הולכים להורה או למבוגר אחר ואומרים: "יש לי מחשבות לפגוע בעצמי, ואני צריך עזרה".' : 'אם יש משהו כזה, מספרים עוד היום למבוגר שסומכים עליו.'}\n\n${API ? 'ההורים אולי יראו את זה רק אחר כך, אז לא מחכים. ' : 'אני לא יכול לספר במקומך. '}אפשר לדבר עם ער"ן בכל שעה, בלי להגיד שם. בסכנה מתקשרים ל-101.</p><div class="end"><a class="go" href="tel:1201">להתקשר ל-1201</a><button data-a="next">הבנתי</button></div>`;
+      done(); if (x.y != null) S.why = [x.y]; const a = [0, 1, 2, 3, 4].map(i => x['w' + i]), s = a.reduce((m, v) => m + v), p = S.weeks.at(-1); S.weeks.push({ d: ymd(), s, a, safe: x.safe }); today().week = 1; const c = win('סיימתי שבוע שלם', 15, 'week', 1);
+      if (x.safe) return `<h1>${x.safe === 1 ? 'טוב שסיפרת' : 'בסדר לא לענות כאן'}</h1><p class="say">${x.safe === 1 ? 'עכשיו הולכים להורה או למבוגר אחר ואומרים: "יש לי מחשבות לפגוע בעצמי, ואני צריך עזרה".' : 'אם יש משהו כזה, מספרים עוד היום למבוגר שסומכים עליו.'}\n\nלא מחכים שמישהו ישים לב, מספרים עכשיו. אפשר לדבר עם ער"ן בכל שעה, בלי להגיד שם. בסכנה מתקשרים ל-101.</p><div class="end"><a class="go" href="tel:1201">להתקשר ל-1201</a><button data-a="next">הבנתי</button></div>`;
       return yay(!p ? 'שבוע ראשון!' : s < p.s ? 'השבוע היה שקט יותר' : s === p.s ? 'כמו בשבוע שעבר' : 'היה שבוע פחות קל', (s >= 10 ? 'זה תופס עכשיו הרבה מקום. כדאי להראות להורים את "הדף שלי לפגישה" וללכת יחד למישהו שמבין בזה.' : 'נבדוק שוב בעוד שבוע.'), c);
     }], {}, 'week');
   },
   me() { open([ONB[1], x => ONB[2](x).replace('data-a="start"', 'data-a="mesave"').replace('מתחילים', 'לשמור')], { n: S.al.n }) },
   report() { open([() => `<h1>הדף שלי לפגישה</h1><pre class="box">${esc(report())}</pre>${end('להעתיק', false, 'copyrep')}`]) },
-  settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button>${API && S.id ? '<h2>להורים</h2><button data-a="parlink">קישור לדף ההורים</button>' : ''}<h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
+  settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button><h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
 
   /* ---------- games bought in the shop ---------- */
   surf() {
@@ -420,7 +424,7 @@ const ACT = {
   buy(id) { const i = SHOP.find(a => a.id === id); if (has(id) || (id === 'x2' && S.x2)) return; if (coins() < i.p) return say(`חסרים עוד ${i.p - coins()} מטבעות`); spend(id === 'x2' ? 'x2:' + uid() : id, i.p, id === 'x2' ? 1 : 0); if (id !== 'x2') { S.own.push(id); if (i.k !== 'game') S.eq[i.k] = id } save(); draw(); say(i.k === 'game' ? 'שלך! מחכה לך גם ב"הכלים שלי"' : 'שלך!') },
   wear(id) { const i = SHOP.find(a => a.id === id); if (S.eq[i.k] === id) delete S.eq[i.k]; else S.eq[i.k] = id; save(); draw() },
   prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); spend('prize:' + p.i, p.p); save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.gone[S.prizes[i].i] = 1; S.prizes.splice(i, 1); save(); draw() },
-  parlink: () => copy(new URL('parent/#' + S.id, location.href).href, 'הקישור הועתק. שולחים רק להורים.'), copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
+  copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
   restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); page = uid(); got = null; seen = null; save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
   mesave() { S.al.n = F.x.n.trim(); F.fin = 1; save(); close(); say(`נעים מאוד, אני ${S.al.n}!`) },
   wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); page = uid(); got = null; seen = null; snap = softs(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
