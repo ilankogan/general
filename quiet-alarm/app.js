@@ -1,6 +1,8 @@
 {
 const $ = s => document.querySelector(s), app = $('#app'), flow = $('#flow');
 const KEY = 'quiet-alarm-1';
+// Automatic backup to the family's Google sheet (setup/Code.gs). Not used inside claude.ai, which has its own copy.
+const API = window.claude ? '' : 'https://script.google.com/macros/s/AKfycbzYNWHqvkTvAgiKm_v8eZE6M9cSEDuzJpc9mBzAxOXsggHUKk4YaZAQYRXJafQsjexBgw/exec';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ymd = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d) };
@@ -11,17 +13,29 @@ const nice = s => { const [, m, d] = s.split('-'); return +d + '.' + +m };
 /* ---------- saved state: written after every single answer ---------- */
 const V = [1, 3, 5, 7, 9]; // the five difficulty / loudness levels, kept on a 0-10 scale
 const near = r => V.reduce((a, v, i) => Math.abs(v - r) < Math.abs(V[a] - r) ? i : a, 0);
-const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, draft: null });
+const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, draft: null, id: '' });
 const load = j => { const s = { ...fresh(), ...j }; if (!j.log) s.log = (j.climbs || []).map(c => ({ d: c.d, x: s.ladder.find(l => l.id === c.id)?.x || 'אתגר', c: 20 })); if (!j.lvl) s.lvl = 1 + Math.floor(s.pts / 100); return s };
 let S = fresh(), local = true, cloud = false;
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j) S = load(j) } catch { local = false }
 let remote = null, pushT = 0;
 const send = () => { clearTimeout(pushT); pushT = 0; remote?.set({ t: S.t, json: JSON.stringify(S) }).then(() => cloud = true, () => cloud = false) };
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+let sent = 0, backT = 0, busy = false;
+// Sends the newest state; whatever fails is sent again on the next save, on reconnect or on the next visit.
+const backup = async () => {
+  clearTimeout(backT); backT = 0; if (!API || !S.on || !S.id || busy || sent === S.t) return;
+  busy = true; const t = S.t, body = JSON.stringify({ id: S.id, state: S });
+  try { const r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: new Blob([body]).size < 60000 })).json(); cloud = !!r.ok; if (r.ok) sent = t } catch { cloud = false }
+  busy = false; if (cloud && S.t !== t && !backT) backT = setTimeout(backup, 3000);
+};
 const save = () => {
+  if (API && S.on && !S.id) S.id = newId();
+  if (API && S.id) history.replaceState(null, '', '#' + S.id); // a home-screen icon then finds its game even if the browser cleans up
   S.t = Date.now(); if (S.log.length > 1500) S.log = S.log.slice(-1500);
   for (const k of ['climbs', 'sos', 'labs']) if (S[k].length > 400) S[k] = S[k].slice(-400);
   try { localStorage.setItem(KEY, JSON.stringify(S)); local = true } catch { local = false }
   if (remote && !pushT) pushT = setTimeout(send, 1200);
+  if (API && !backT) backT = setTimeout(backup, 3000);
 };
 const today = () => S.days[ymd()] ??= {};
 const T = s => esc(String(s).replaceAll('{A}', S.al.n || 'האזעקה'));
@@ -116,7 +130,7 @@ const SCREENS = {
     <div class="two"><button data-a="did">הצלחתי!</button><button data-a="sos">קשה לי עכשיו</button></div></div></div>`;
   },
   bag() {
-    return `${head('התיק שלי', 'home')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+    return `${head('התיק שלי', 'home')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, וגם בגיבוי אצל ההורים.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
   },
   way() {
     const base = new Date(); base.setDate(base.getDate() - base.getDay() - wk * 7);
@@ -317,6 +331,7 @@ const copy = (t, m) => (navigator.clipboard?.writeText(t) ?? Promise.reject()).t
 /* ---------- actions ---------- */
 let wipeAsk = 0, lock = 0;
 const ACT = {
+  resume() { keep(F.x.r); close(); draw(1) }, fresh() { history.replaceState(null, '', location.pathname); open(ONB) },
   to(k) { scr = k; picked = null; wk = 0; draw(1) }, next, prev() { F.i--; show() }, close() { if (gifts.length) gift(); else close() },
   day(d) { picked = d; draw() }, wk(n) { wk = Math.max(0, wk + +n); picked = null; draw() },
   start() { S.al.n = F.x.n.trim(); S.on = true; save(); close(); scr = 'home'; draw(1); navigator.storage?.persist?.().catch(() => { }) },
@@ -337,16 +352,30 @@ const ACT = {
   copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
   restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
   rename() { const n = $('#rn').value.trim(); if (n) { S.al.n = n; save(); close() } },
-  wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); save(); close(); open(ONB) }
+  wipe(...a) { const b = a.at(-1); if (!wipeAsk) { wipeAsk = 1; b.textContent = 'בטוח? לחיצה נוספת מוחקת הכול, ואי אפשר להחזיר'; return } wipeAsk = 0; S = fresh(); if (API) history.replaceState(null, '', location.pathname); save(); close(); open(ONB) }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.a.split(':'); if (k !== 'wipe') wipeAsk = 0; if (ACT[k]) ACT[k](...a, b); else FLOWS[k]?.(...a) });
 document.addEventListener('input', e => { const k = e.target.dataset.f; if (k && F) { F.x[k] = e.target.value.trim() ? e.target.value : ''; refresh() } });
 document.addEventListener('change', e => { const [k, v] = (e.target.dataset.c || '').split(':'); if (k === 'ask') S.ask[v] = e.target.checked; else if (k === 'help') S.help = e.target.checked ? [...S.help, +v] : S.help.filter(i => i !== +v); else return; save() });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && F && S.on) ACT.close() });
-let day = ymd(); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pushT) send() } else if (ymd() !== day) { day = ymd(); if (!F) draw() } });
+let day = ymd(); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pushT) send(); backup() } else if (ymd() !== day) { day = ymd(); if (!F) draw() } });
 
 /* ---------- start ---------- */
-const boot = d => { if (SCREENS[d?.scr]) scr = d.scr; draw(); if (!S.on) open(ONB) };
+const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); return r.ok && r.state?.on ? load(r.state) : null };
+const keep = r => { S = r; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { } sent = S.t; cloud = true };
+const boot = async d => {
+  if (SCREENS[d?.scr]) scr = d.scr; draw(); const h = location.hash.slice(1), link = API && /^[0-9a-f]{32}$/.test(h) ? h : '';
+  if (S.on) { // same game on two devices: the one with more coins wins
+    if (!API) return; if (!S.id) return save(); history.replaceState(null, '', '#' + S.id);
+    try { const r = await fetchGame(S.id); if (r && (r.pts > S.pts || (r.pts === S.pts && r.t > S.t))) { keep(r); if (!F) draw() } else if (r && r.t === S.t) { sent = S.t; cloud = true } } catch { }
+    return backup();
+  }
+  if (!link) return open(ONB);
+  const ask4 = r => open([() => `<div class="cen">${pal(2, 200, r.al.c, r.eq)}<h1>מצאתי משחק שמור!</h1><p class="say">${esc(r.al.n)}, רמה ${r.lvl}</p></div><div class="end"><button class="go" data-a="resume">להמשיך</button><button data-a="fresh">זה לא שלי, משחק חדש</button></div>`], { r });
+  const look = async () => { open([() => `<div class="cen">${pal(0, 200)}<h1>רגע, מחפש את המשחק שלך</h1></div>`]); try { const r = await fetchGame(link); if (r) ask4(r); else ACT.fresh() } catch { open([() => `<div class="cen">${pal(0, 200)}<h1>אין חיבור לאינטרנט</h1><p class="say">המשחק שלך שמור. צריך אינטרנט כדי להביא אותו.</p></div><div class="end"><button class="go" data-a="retry">לנסות שוב</button><button data-a="fresh">משחק חדש</button></div>`]) } };
+  ACT.retry = look; look();
+};
+addEventListener('online', () => backup());
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ scr })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
 // Signed-in viewers also get a private copy that follows them between devices. The copy with more successes wins.
 (async () => {
