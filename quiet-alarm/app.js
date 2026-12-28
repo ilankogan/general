@@ -13,15 +13,17 @@ const nice = s => { const [, m, d] = s.split('-'); return +d + '.' + +m };
 /* ---------- saved state: written after every single answer ---------- */
 const V = [1, 3, 5, 7, 9]; // the five difficulty / loudness levels, kept on a 0-10 scale
 const near = r => V.reduce((a, v, i) => Math.abs(v - r) < Math.abs(V[a] - r) ? i : a, 0);
-const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, n: {}, buys: {}, gone: {}, at: {}, draft: null, id: '' });
+const fresh = () => ({ v: 1, t: 0, on: false, al: { n: '', c: COLORS[2] }, why: [], ladder: STEPS.map(([id, x, r]) => ({ id, x, r, ok: 0 })), days: {}, les: 0, talks: 0, climbs: [], sos: [], labs: [], weeks: [], prizes: [], ask: {}, help: [], pts: 0, spent: 0, log: [], own: [], eq: {}, lvl: 1, x2: 0, n: {}, buys: {}, gone: {}, won: {}, at: {}, draft: null, id: '' });
 const uid = () => Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 7);
 /* What makes two devices mergeable: every list entry has its own id (i); coins are counted per page load (n) and
    purchases are kept one by one (buys), so pts, spent and x2 are only sums of those; removals are remembered (gone);
    settings carry the time they were changed (at). */
 const LISTS = ['log', 'climbs', 'sos', 'labs', 'weeks', 'prizes'];
 const sums = s => { const b = Object.values(s.buys); s.pts = Object.values(s.n).reduce((m, v) => m + v, 0); s.spent = b.reduce((m, v) => m + v.p, 0); s.x2 = b.some(v => v.c && !v.u) ? 1 : 0; return s };
+// A challenge that reached 3 stays in `won` even if it is later removed from the list, so an opened friend is never lost.
+const owned = s => { for (const l of s.ladder) if (l.ok >= 3) s.won[l.id] = 1; return s };
 const load = j => {
-  const s = { ...fresh(), ...j };
+  const s = { ...fresh(), ...j }; s.won = { ...s.won };
   if (!j.log) s.log = (j.climbs || []).map(c => ({ d: c.d, x: s.ladder.find(l => l.id === c.id)?.x || 'אתגר', c: 20 }));
   for (const [id, x, q] of STEPS.slice(14)) if (!s.gone[id] && !s.ladder.some(l => l.id === id)) s.ladder = [...s.ladder, { id, x, r: q, ok: 0 }]; // challenges added later
   if (!j.lvl) s.lvl = 1 + Math.floor(s.pts / 100);
@@ -29,7 +31,7 @@ const load = j => {
   for (const k of LISTS) { // entries from before ids existed get the same id on every device
     const n = {}; for (const e of s[k]) if (!e.i) { const { got, ...o } = e, t = JSON.stringify(o); n[t] = (n[t] || 0) + 1; let h = 5381, g = 7; for (const c of t) { h = (h * 33 ^ c.codePointAt(0)) >>> 0; g = (g * 31 + c.codePointAt(0)) >>> 0 } e.i = '0' + h.toString(36) + g.toString(36) + '.' + n[t] }
   }
-  return sums(s);
+  return owned(sums(s));
 };
 const SOFT = ['al', 'why', 'ask', 'help', 'eq'];
 // Joins two copies of the same game. The order does not matter and repeating it changes nothing; only an unfinished exercise stays with `a`.
@@ -37,7 +39,7 @@ const merge = (a, b) => {
   const [o, w] = a.t <= b.t ? [a, b] : [b, a], m = JSON.parse(JSON.stringify({ ...o, ...w })), max = Math.max, cp = v => JSON.parse(JSON.stringify(v));
   m.n = { ...o.n }; for (const k in w.n) m.n[k] = max(w.n[k], o.n[k] || 0);
   m.buys = cp(o.buys); for (const k in w.buys) { const x = m.buys[k], y = w.buys[k]; m.buys[k] = { ...x, ...y, p: max(y.p, x?.p || 0), ...((x?.u || y.u) && { u: 1 }) } }
-  m.gone = { ...o.gone, ...w.gone }; m.own = [...new Set([...o.own, ...w.own])].sort();
+  m.gone = { ...o.gone, ...w.gone }; m.won = { ...o.won, ...w.won }; m.own = [...new Set([...o.own, ...w.own])].sort();
   for (const k of LISTS) {
     const M = new Map(cp(o[k]).map(e => [e.i, e])); for (const e of cp(w[k])) { const x = M.get(e.i), got = [x?.got, e.got].filter(Boolean).sort()[0]; M.set(e.i, { ...x, ...e, ...(got && { got }) }) }
     m[k] = [...M.values()].filter(e => !m.gone[e.i]).sort((x, y) => { const p = (x.d || '') + x.i, q = (y.d || '') + y.i; return p < q ? -1 : p > q ? 1 : 0 });
@@ -49,7 +51,7 @@ const merge = (a, b) => {
   m.ladder = [...L.values()].filter(l => !m.gone[l.id]).map(l => { const f = s => s.ladder.find(q => q.id === l.id), src = f(newer('l:' + l.id)) || l; return { ...src, ok: max(f(o)?.ok || 0, f(w)?.ok || 0, m.climbs.filter(c => c.id === l.id && c.kept === 0).length) } });
   for (const d of new Set([...Object.keys(o.days), ...Object.keys(w.days)])) { const x = o.days[d] || {}, y = w.days[d] || {}, s = max(x.s || 0, y.s || 0, m.log.filter(e => e.d === d).length); m.days[d] = { ...x, ...y, ...(s && { s }) } }
   for (const k of ['les', 'talks', 'lvl', 't']) m[k] = max(o[k], w[k]);
-  m.on = o.on || w.on; m.id = a.id || b.id; m.draft = a.draft; return sums(m);
+  m.on = o.on || w.on; m.id = a.id || b.id; m.draft = a.draft; return owned(sums(m));
 };
 const canon = s => JSON.stringify({ ...s, t: 0, ladder: [...s.ladder].sort((x, y) => x.id < y.id ? -1 : 1) }, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(q => [q, v[q]])) : v);
 let S = fresh(), local = true, cloud = false;
@@ -152,6 +154,19 @@ const FC = ['#ffb3a7', '#ffd0a1', '#ffe58f', '#c9eda0', '#93dfa4'];
 const face = i => `<svg viewBox="0 0 40 40" width="46" height="46" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="${FC[i]}"/><circle cx="14" cy="16" r="2.600" fill="${K}"/><circle cx="26" cy="16" r="2.600" fill="${K}"/><path d="${FACE[i]}" fill="none" stroke="${K}" stroke-width="2.800" stroke-linecap="round"/></svg>`;
 const coin = n => `<bdi class="coin">${ic('coin')}${n}</bdi>`;
 
+/* ---------- the album of friends ---------- */
+const nFr = () => Math.min(FRIENDS.length, Object.keys(S.won).length);
+const BODY = { r: '<circle cx="50" cy="57" r="33"/>', t: '<rect x="24" y="20" width="52" height="72" rx="26"/>', s: '<rect x="17" y="27" width="66" height="63" rx="15"/>', d: '<path d="M50 10q34 42 34 53a34 29 0 0 1-68 0q0-11 34-53z"/>', c: '<path d="M27 90a19 19 0 0 1-6-37 22 22 0 0 1 36-21 20 20 0 0 1 24 23 18 18 0 0 1-6 35z"/>' };
+BODY.x = `<path stroke="${'#'}C" stroke-width="12" stroke-linejoin="round" d="M${[...Array(10)].map((_, i) => { const q = i % 2 ? 21 : 37, a = i * Math.PI / 5 - Math.PI / 2; return (50 + q * Math.cos(a)).toFixed(1) + ' ' + (56 + q * Math.sin(a)).toFixed(1) }).join('L')}z"/>`;
+BODY.g = `<path d="M${[...Array(28)].map((_, i) => { const q = i % 2 ? 31 : 41, a = i * Math.PI / 14; return (50 + q * Math.cos(a)).toFixed(1) + ' ' + (55 + q * Math.sin(a)).toFixed(1) }).join('L')}z"/>`;
+const TOP = { cat: '<path d="M22 44l2-30 22 16zM78 44l-2-30-22 16z"/>', bunny: '<ellipse cx="37" cy="19" rx="8" ry="19"/><ellipse cx="63" cy="19" rx="8" ry="19"/>', leaf: '<path d="M50 26Q46 6 70 5q0 17-20 21zM50 26Q50 12 34 10q0 13 16 16z" fill="#58b368"/>', horn: '<path d="M27 36Q16 22 24 9q4 14 18 18zM73 36q11-14 3-27-4 14-18 18z" fill="#fff3d6"/>', ant: '<path d="M37 32L30 11M63 32l7-21" stroke="#2b3a55" stroke-width="4"/><circle cx="30" cy="10" r="6" fill="#ff6b6b"/><circle cx="70" cy="10" r="6" fill="#ff6b6b"/>', crown: '' };
+const friend = (i, w = 70, open = true) => {
+  const [, , c, b, tp, ey, ex] = FRIENDS[i], y = b === 'd' ? 60 : 54, xs = ey === 1 ? [50] : ey === 2 ? [38, 62] : [30, 50, 70], R = ey === 1 ? 11 : ey === 3 ? 6 : 7;
+  return `<svg class="fr${open ? '' : ' shut'}" viewBox="0 0 100 100" width="${w}" height="${w}" aria-hidden="true">${ex === 'wings' ? '<path d="M22 56Q2 34 3 66q8-4 20 4zM78 56q20-22 19 10-8-4-20 4z" fill="#ffd98a"/>' : ''}${ex === 'gold' ? '<circle cx="50" cy="54" r="46" fill="#fff0a8"/>' : ''}<path d="M39 86v11M61 86v11" stroke="#2b3a55" stroke-width="6" stroke-linecap="round"/><g fill="${c}">${TOP[tp] || ''}${BODY[b].replace('#C', c)}</g>${ex === 'belly' ? '<ellipse cx="50" cy="77" rx="17" ry="10" fill="#fff" opacity=".45"/>' : ex === 'spots' ? '<g fill="#000" opacity=".12"><circle cx="35" cy="78" r="5"/><circle cx="62" cy="82" r="4"/><circle cx="67" cy="36" r="4"/></g>' : ex === 'screen' ? '<rect x="25" y="40" width="50" height="38" rx="9" fill="#eaf6ff"/>' : ''}${xs.map(x => `<circle cx="${x}" cy="${y}" r="${R}" fill="#2b3a55"/><circle cx="${x + 2}" cy="${y - 3}" r="${R / 3}" fill="#fff"/>`).join('')}<path d="M43 ${y + 13}q7 7 14 0" fill="none" stroke="#2b3a55" stroke-width="3.500" stroke-linecap="round"/>${tp === 'crown' ? '<path d="M30 30l-3-22 13 9 10-15 10 15 13-9-3 22z" fill="#ff8a3d"/>' : ''}</svg>`;
+};
+// A challenge that has just become his opens the next friend.
+const befriend = l => { if (l.ok < 3 || S.won[l.id]) return; S.won[l.id] = 1; const n = Object.keys(S.won).length; if (n <= FRIENDS.length) gifts.push({ fr: n - 1 }) };
+
 /* ---------- shop ---------- */
 const SHOP = [
   { id: 'surf', k: 'game', n: 'גולש הגלים', s: 'גולשים על הדחף עד שהוא משתנה', p: 60 },
@@ -193,13 +208,17 @@ const SCREENS = {
   home() {
     const P = plan(), nx = P.find(p => !p.on), n = (S.days[ymd()] || {}).s || 0;
     return `<div class="home">${world()}<div class="top"><button class="pill" data-a="to:shop" aria-label="החנות, ${coins()} מטבעות">${coin(coins())}</button><button class="pill lv" data-a="to:way" aria-label="רמה ${S.lvl}"><span>רמה ${S.lvl}</span><i><u style="width:${S.pts % 100}%"></u></i></button><button class="rnd" data-a="to:bag" aria-label="התיק שלי">${ic('bag')}</button></div>
-    <div class="mid"><h1 class="bub" tabindex="-1">${nx ? T(nx.b) : n ? `זהו להיום! הצלחת ב-${n} דברים` : 'זהו להיום!'}</h1><button class="nm" data-a="me" aria-label="${esc(S.al.n)}, לשנות שם או צבע">${pal(nx ? 1 : 2, 210)}<b>${esc(S.al.n)} ${ic('pen')}</b></button></div>
+    <div class="mid"><h1 class="bub" tabindex="-1">${nx ? T(nx.b) : n ? `זהו להיום! הצלחת ב-${n} דברים` : 'זהו להיום!'}</h1><button class="nm" data-a="me" aria-label="${esc(S.al.n)}, לשנות שם או צבע">${pal(nx ? 1 : 2, 210)}<b>${esc(S.al.n)} ${ic('pen')}</b></button>${S.eq.fr != null && S.eq.fr < nFr() ? `<button class="side" data-a="fr:${S.eq.fr}" aria-label="${FRIENDS[S.eq.fr][0]}">${friend(S.eq.fr, 74)}</button>` : ''}<button class="side alb1" data-a="to:album" aria-label="האלבום שלי, ${nFr()} מתוך ${FRIENDS.length}">${friend(Math.min(nFr(), FRIENDS.length - 1), 46, nFr() === FRIENDS.length)}<bdi>${nFr()}/${FRIENDS.length}</bdi></button></div>
     <div class="bot"><div class="dots" role="img" aria-label="${P.filter(p => p.on).length} מתוך ${P.length}">${P.map(p => `<span class="${p.on ? 'on' : ''}">${ic('star', 1)}</span>`).join('')}${nx ? `<b aria-label="בונוס ${ALL} מטבעות על כולם">${coin('+' + ALL)}</b>` : ''}</div>
     <button class="go" data-a="${nx ? nx.k : 'to:way'}">${nx ? (P[0].on ? 'ממשיכים' : 'מתחילים') : 'לראות את ההצלחות שלי'}</button>
     <div class="two"><button data-a="did">הצלחתי!</button><button data-a="sos">קשה לי עכשיו</button></div></div></div>`;
   },
   bag() {
-    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, גם אם מחליפים טלפון.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+    return `${head('התיק שלי', 'home', 'לאן הולכים?')}<div class="tiles">${tile('to:way', 'ההצלחות שלי', '', '#ffe58f')}${tile('to:album', 'האלבום שלי', nFr() + ' מתוך ' + FRIENDS.length, '#ffd9b0')}${tile('to:shop', 'החנות', '', '#ffc7de')}${tile('to:tool', 'הכלים שלי', '', '#b8e6ff')}${used() >= 2 || S.climbs.length ? tile('to:lad', 'האתגרים שלי', '', '#cdeeb0') : ''}${tile('to:team', 'מי עוזר לי', '', '#dccdff')}</div><p class="soft c">${cloud && API ? 'הכול נשמר לבד, גם אם מחליפים טלפון.' : local || cloud ? 'הכול נשמר לבד, גם באמצע.' : 'השמירה לא עובדת בדפדפן הזה. כדאי לבקש עזרה ממבוגר.'}</p><button class="txt" data-a="settings">הגדרות</button>`;
+  },
+  album() {
+    const n = nFr(), N = FRIENDS.length;
+    return `${head('האלבום שלי', 'bag', n === N ? 'האלבום מלא! איזה אומץ.' : 'כל אתגר אומץ שנהיה שלך פותח חבר חדש.')}<section class="box"><div class="meter" role="img" aria-label="${n} מתוך ${N}"><i style="width:${n / N * 100}%"></i></div><p class="c"><b>${n}</b> מתוך ${N} חברים</p><div class="alb">${FRIENDS.map((f, i) => `<button data-a="fr:${i}" aria-label="${i < n ? f[0] : 'חבר שעוד לא נפתח'}">${friend(i, 62, i < n)}<b>${i < n ? f[0] : i === N - 1 ? 'נדיר' : '?'}</b></button>`).join('')}</div></section>${n === N ? '' : used() >= 2 || S.climbs.length ? '<button class="go" data-a="to:lad">לאתגרי האומץ</button>' : '<p class="soft c">אתגרי האומץ נפתחים ביום השלישי.</p>'}`;
   },
   way() {
     const base = new Date(); base.setDate(base.getDate() - base.getDay() - wk * 7);
@@ -223,7 +242,7 @@ const SCREENS = {
   },
   lad() {
     const o = [...S.ladder].sort((a, b) => a.r - b.r), now = o.filter(l => l.ok < 3), mine = o.filter(l => l.ok >= 3), c = l => `<button class="stp" data-a="step:${l.id}"><span>${T(l.x)}</span><span class="st" aria-label="${Math.min(3, l.ok)} מתוך 3">${[0, 1, 2].map(i => `<i class="${i < l.ok ? 'on' : ''}">${ic('star', 1)}</i>`).join('')}</span></button>`;
-    return `${head('האתגרים שלי', 'bag', 'בוחרים אחד. אחרי 3 פעמים הוא שלך.')}${now.slice(0, 3).map(c).join('') || '<p class="box">כל האתגרים שלך!</p>'}${now.length > 3 ? `<details><summary>בהמשך (${now.length - 3})</summary>${now.slice(3).map(c).join('')}</details>` : ''}${mine.length ? `<details><summary>כבר שלי (${mine.length})</summary>${mine.map(c).join('')}</details>` : ''}<button data-a="newstep">להמציא אתגר</button>`;
+    return `${head('האתגרים שלי', 'bag', 'כל אתגר שהצליח 3 פעמים הוא שלך, ופותח חבר חדש!')}${now.slice(0, 3).map(c).join('') || '<p class="box">כל האתגרים שלך!</p>'}${now.length > 3 ? `<details><summary>בהמשך (${now.length - 3})</summary>${now.slice(3).map(c).join('')}</details>` : ''}${mine.length ? `<details><summary>כבר שלי (${mine.length})</summary>${mine.map(c).join('')}</details>` : ''}<button data-a="newstep">להמציא אתגר</button>`;
   },
   team() {
     return `${head('מי עוזר לי', 'bag', 'אני עוזר לך להתאמן. אנשים אמיתיים עוזרים עוד יותר.')}
@@ -254,7 +273,7 @@ const next = () => {
   if (!F) return; if (++F.i >= F.steps.length) { if (gifts.length) return gift(); return close() }
   if (F.k && !F.fin) { S.draft = { k: F.k, d: ymd(), i: F.i, x: F.x }; save() } show();
 };
-const gift = () => { const g = gifts.shift(); open([() => `<div class="cen"><h1>עלית לרמה ${S.lvl}!</h1>${pal(2, 200, S.al.c, g && WEAR[g.id] ? { [g.k]: g.id } : S.eq)}<p class="big">${g ? `קיבלת מתנה: ${g.n}` : 'קיבלת 30 מטבעות'}</p>${g ? '<p>היא מחכה לך בחנות.</p>' : ''}</div>${end('יש!')}`]); F.fin = 1 };
+const gift = () => { const g = gifts.shift(); if (g?.fr != null) { const full = g.fr === FRIENDS.length - 1; open([() => `<div class="cen"><h1>${full ? 'האלבום מלא!' : 'חבר חדש באלבום!'}</h1>${friend(g.fr, 190)}<p class="big">${FRIENDS[g.fr][0]}</p><p>${FRIENDS[g.fr][1]}</p>${full ? '<p class="say">16 אתגרי אומץ הם שלך. תראה להורים, מגיע לך פרס גדול!</p>' : `<p class="bon">${g.fr + 1} מתוך ${FRIENDS.length}</p>`}</div>${end('איזה כיף!')}`]); F.fin = 1; return } open([() => `<div class="cen"><h1>עלית לרמה ${S.lvl}!</h1>${pal(2, 200, S.al.c, g && WEAR[g.id] ? { [g.k]: g.id } : S.eq)}<p class="big">${g ? `קיבלת מתנה: ${g.n}` : 'קיבלת 30 מטבעות'}</p>${g ? '<p>היא מחכה לך בחנות.</p>' : ''}</div>${end('יש!')}`]); F.fin = 1 };
 const end = (t = 'הלאה', dis = false, a = 'next') => `<div class="end"><button class="go" data-a="${a}" ${dis ? 'disabled' : ''}>${t}</button></div>`;
 const opts = (k, arr, cls = '', v = x => T(x)) => `<div class="opts ${cls}">${arr.map((c, i) => `<button data-a="pick:${k}:${i}" aria-pressed="${F.x[k] === i}">${v(c, i)}</button>`).join('')}</div>`;
 const ask = (h, k, arr, cls, v) => () => `<h1>${T(h)}</h1>${opts(k, arr, cls, v)}`; // tapping an answer moves on
@@ -310,7 +329,7 @@ const FLOWS = {
     lev('כמה קשה היה בסוף?', 'r1', HARD), x => ask(`ומה ש-{A} אמר, קרה?`, 'real', ['לא', 'קצת', 'כן'])(), ask('הצלחת בלי להחזיק, לנגב או לבדוק?', 'kept', ['כן', 'חלק מהזמן', 'הפעם לא']),
     x => {
       done(); if (x.kept === 0) l.ok++; S.climbs.push({ d: ymd(), id, who: x.who, fear: x.fear, r0: V[x.r0], r1: V[x.r1], real: x.real, kept: x.kept }); today().climb = 1;
-      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1), '', 1); { const u = Object.values(S.buys).find(v => v.c && !v.u); if (u) u.u = 1; sums(S) } save();
+      const pay = S.climbs.filter(c => c.d === ymd()).length <= 4 ? 20 : 0, c = win(x.kept === 2 ? 'ניסיתי: ' + l.x : l.x, pay * (S.x2 ? 2 : 1), '', 1); { const u = Object.values(S.buys).find(v => v.c && !v.u); if (u) u.u = 1; sums(S) } befriend(l); save();
       return yay(l.ok === 3 && x.kept === 0 ? 'האתגר הזה שלך!' : 'איזה אומץ!', l.ok >= 3 ? 'אפשר לעבור לאתגר הבא.' : x.kept === 2 ? 'לנסות זה האימון. בפעם הבאה אפשר קצר יותר.' : x.real === 0 ? '{A} אמר שיקרה משהו, וזה לא קרה.' : x.r1 < x.r0 ? 'בסוף זה היה קל יותר מאשר בהתחלה.' : 'היה קשה, ועשית את זה בכל זאת.', c);
     }], {}, 'climb' + id);
   },
@@ -357,6 +376,10 @@ const FLOWS = {
   },
   me() { open([ONB[1], x => ONB[2](x).replace('data-a="start"', 'data-a="mesave"').replace('מתחילים', 'לשמור')], { n: S.al.n }) },
   report() { open([() => `<h1>הדף שלי לפגישה</h1><pre class="box">${esc(report())}</pre>${end('להעתיק', false, 'copyrep')}`]) },
+  fr(i) {
+    i = +i; if (i >= nFr()) return say(i === FRIENDS.length - 1 ? 'החבר הנדיר מגיע אחרון' : 'עוד סוד! אתגרי אומץ פותחים חברים');
+    open([() => `<div class="cen">${friend(i, 190)}<h1>${FRIENDS[i][0]}</h1><p class="say">${FRIENDS[i][1]}</p></div><div class="end"><button class="go" data-a="walk:${i}">${S.eq.fr === i ? 'להישאר באלבום' : 'שיבוא איתי למסך הבית'}</button></div>`]);
+  },
   settings() { open([() => `<h1>הגדרות</h1><button data-a="me">השם והצבע של ${esc(S.al.n)}</button><h2>מעבר לטלפון אחר</h2><button data-a="backup">להעתיק קוד גיבוי</button><label>להדביק קוד כאן<textarea id="bk" rows="2" autocomplete="off"></textarea></label><button data-a="restore">להחזיר מהקוד</button><button class="txt" data-a="wipe">למחוק הכול</button>`]) },
 
   /* ---------- games bought in the shop ---------- */
@@ -423,6 +446,7 @@ const ACT = {
   delstep(id) { S.gone[id] = 1; S.ladder = S.ladder.filter(a => a.id !== id); save(); close() },
   buy(id) { const i = SHOP.find(a => a.id === id); if (has(id) || (id === 'x2' && S.x2)) return; if (coins() < i.p) return say(`חסרים עוד ${i.p - coins()} מטבעות`); spend(id === 'x2' ? 'x2:' + uid() : id, i.p, id === 'x2' ? 1 : 0); if (id !== 'x2') { S.own.push(id); if (i.k !== 'game') S.eq[i.k] = id } save(); draw(); say(i.k === 'game' ? 'שלך! מחכה לך גם ב"הכלים שלי"' : 'שלך!') },
   wear(id) { const i = SHOP.find(a => a.id === id); if (S.eq[i.k] === id) delete S.eq[i.k]; else S.eq[i.k] = id; save(); draw() },
+  walk(i) { i = +i; const on = S.eq.fr === i; if (on) delete S.eq.fr; else S.eq.fr = i; F.fin = 1; save(); scr = on ? 'album' : 'home'; close() },
   prize(i) { const p = S.prizes[i]; if (p.got) return; if (coins() < p.p) return say(`חסרים עוד ${p.p - coins()} מטבעות`); p.got = ymd(); spend('prize:' + p.i, p.p); save(); draw(); say('מגיע לך! תראה להורים.') }, delprize(i) { S.gone[S.prizes[i].i] = 1; S.prizes.splice(i, 1); save(); draw() },
   copyrep: () => copy(report(), 'הועתק'), backup: () => copy(btoa(unescape(encodeURIComponent(JSON.stringify(S)))), 'הקוד הועתק. שמור אותו בהודעה לעצמך.'),
   restore() { try { const j = JSON.parse(decodeURIComponent(escape(atob($('#bk').value.trim())))); if (j.v !== 1 || !Array.isArray(j.ladder)) throw 0; S = load(j); page = uid(); got = null; seen = null; save(); close(); say('הכול חזר') } catch { say('הקוד לא תקין') } },
