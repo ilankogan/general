@@ -112,12 +112,12 @@ const get = async () => {
   busy = 0;
 };
 const ACT = {
-  open() { const m = document.querySelector('#k').value.match(/[0-9a-f]{32}/); if (!m) return door('זה לא נראה כמו הקישור האישי. הוא נגמר בצירוף ארוך אחרי הסימן #.'); id = m[0]; get() },
+  open() { const m = document.querySelector('#k').value.trim().match(/([0-9a-f]{32}|\b[a-z0-9]{4})$/); if (!m) return door('זה לא נראה כמו הקישור האישי. הוא נגמר בקוד קצר אחרי הסימן #.'); id = m[0]; get() },
   day(x) { D = x; draw(); scrollTo(0, 0) }, load: get,
   change() { S = null; id = ''; try { localStorage.removeItem(KEY) } catch { } history.replaceState(null, '', location.pathname); door() }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, v] = b.dataset.a.split(':'); ACT[k](v) });
 let seen = ymd(new Date()); document.addEventListener('visibilitychange', () => { if (document.hidden || !id) return; const t = ymd(new Date()); if (t !== seen) { seen = t; D = t } get() });
 try { id = location.hash.slice(1) || localStorage.getItem(KEY) || '' } catch { }
-if (/^[0-9a-f]{32}$/.test(id)) get(); else { id = ''; door() }
+if (/^([0-9a-f]{32}|[a-z0-9]{4})$/.test(id)) get(); else { id = ''; door() }
 }

@@ -447,10 +447,10 @@ let day = ymd(); document.addEventListener('visibilitychange', () => {
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || !S.on) return; try { const g = load(JSON.parse(e.newValue)); if (!g.on || g.id !== S.id) return; got = got ? merge(got, g) : g; if (adopt()) draw() } catch { } });
 
 /* ---------- start ---------- */
-const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); return r.ok && r.state?.on ? load({ ...r.state, id }) : null };
+const fetchGame = async id => { const r = await (await fetch(API + '?id=' + id)).json(); if (!r.ok) throw 0; return r.state?.on ? load({ ...r.state, id }) : null };
 const keep = r => { S = r; page = uid(); got = null; seen = r.t; snap = softs(); store(); cloud = true };
 const boot = async d => {
-  if (SCREENS[d?.scr]) scr = d.scr; draw(); const h = location.hash.slice(1), link = API && /^[0-9a-f]{32}$/.test(h) ? h : '';
+  if (SCREENS[d?.scr]) scr = d.scr; draw(); const h = location.hash.slice(1), link = API && /^([0-9a-f]{32}|[a-z0-9]{4})$/.test(h) ? h : '';
   if (S.on) { if (!API) return; if (!S.id) return save(); history.replaceState(null, '', '#' + S.id); return sync() }
   if (!link) return open(ONB);
   const ask4 = r => open([() => `<div class="cen">${pal(2, 200, r.al.c, r.eq)}<h1>מצאתי משחק שמור!</h1><p class="say">${esc(r.al.n)}, רמה ${r.lvl}</p></div><div class="end"><button class="go" data-a="resume">להמשיך</button><button data-a="fresh">זה לא שלי, משחק חדש</button></div>`], { r });
